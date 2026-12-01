@@ -9,15 +9,16 @@ export class Block {
 }
 
 export class TextBlock extends Block {
-    constructor(content = "", id = null, speaker = "") {
+    constructor(content = "", id = null, speaker = "", lang = "es-ES") {
         super('text', id);
         this.content = content;
         this.speaker = speaker || "";
+        this.lang = lang || "es-ES";
     }
 }
 
 export class AudioBlock extends Block {
-    constructor(category, title = "", audioUrl = "", keyboardKey = "", id = null, maxDuration = 0, isFullProgram = false) {
+    constructor(category, title = "", audioUrl = "", keyboardKey = "", id = null, maxDuration = 0, isFullProgram = false, loop = false, fadeIn = false, fadeOut = false) {
         super('audio', id);
         this.category = category; // 'sintonia', 'efecto', 'musica'
         this.title = title;
@@ -25,6 +26,9 @@ export class AudioBlock extends Block {
         this.maxDuration = maxDuration;
         this.isBackground = false;
         this.isFullProgram = !!isFullProgram;
+        this.loop = !!loop;
+        this.fadeIn = !!fadeIn;
+        this.fadeOut = !!fadeOut;
         this.keyboardKey = keyboardKey;
     }
 }

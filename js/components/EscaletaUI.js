@@ -1,6 +1,25 @@
 import { TextBlock, AudioBlock } from "../models/Block.js";
 import { formatTime, timeToSeconds, secondsToTime } from "../utils/timeUtils.js";
 
+export const DICTATION_LANGUAGES = [
+    { code: 'es-ES', label: '🇪🇸 Español', short: 'ES' },
+    { code: 'en-GB', label: '🇬🇧 Inglés (UK)', short: 'EN-UK' },
+    { code: 'en-US', label: '🇺🇸 Inglés (US)', short: 'EN-US' },
+    { code: 'fr-FR', label: '🇫🇷 Francés', short: 'FR' },
+    { code: 'de-DE', label: '🇩🇪 Alemán', short: 'DE' },
+    { code: 'it-IT', label: '🇮🇹 Italiano', short: 'IT' },
+    { code: 'pt-PT', label: '🇵🇹 Portugués', short: 'PT' }
+];
+const DICTATION_LANG_STORAGE_KEY = 'radioescaleta_dictate_lang';
+
+function getSavedDictationLang() {
+    try {
+        return localStorage.getItem(DICTATION_LANG_STORAGE_KEY) || 'es-ES';
+    } catch (_) {
+        return 'es-ES';
+    }
+}
+
 export class EscaletaUI {
     constructor(containerId, program, onUpdateCallback) {
         this.container = document.getElementById(containerId);
@@ -71,7 +90,8 @@ export class EscaletaUI {
 
         if (type === 'text') {
             const initialText = data.content || "Nuevo guión de radio...";
-            block = new TextBlock(initialText, null, data.speaker || "");
+            const initialLang = data.lang || getSavedDictationLang();
+            block = new TextBlock(initialText, null, data.speaker || "", initialLang);
             block.startTime = startTime;
 
             // Calcular duración estimada basada en 130 palabras por minuto
@@ -87,8 +107,14 @@ export class EscaletaUI {
                 '', 
                 null, 
                 data.maxDuration || 0,
-                isFull
+                isFull,
+                !!data.loop,
+                !!data.fadeIn,
+                !!data.fadeOut
             );
+            if (data.isBackground !== undefined) {
+                block.isBackground = !!data.isBackground;
+            }
             if (isFull) {
                 block.isFullProgram = true;
                 block.isBackground = true;
@@ -246,7 +272,7 @@ export class EscaletaUI {
                     const startSec = timeToSeconds(block.startTime);
                     const requestedDuration = newEndSec - startSec;
 
-                    if (block.type === 'audio' && block.maxDuration && requestedDuration > block.maxDuration) {
+                    if (block.type === 'audio' && block.maxDuration && !block.loop && !block.isFullProgram && requestedDuration > block.maxDuration) {
                         Swal.fire({
                             toast: true,
                             position: "bottom",
@@ -336,6 +362,15 @@ export class EscaletaUI {
                 });
                 speakerRow.appendChild(dictateBtn);
 
+                if (block.lang && block.lang !== 'es-ES') {
+                    const langMeta = DICTATION_LANGUAGES.find(l => l.code === block.lang);
+                    const langBadge = document.createElement('span');
+                    langBadge.style.cssText = 'font-size:11px; font-weight:700; color:#4338ca; background:#e0e7ff; border:1px solid #c7d2fe; padding:2px 8px; border-radius:12px; flex-shrink:0;';
+                    langBadge.title = `Idioma del bloque: ${langMeta ? langMeta.label : block.lang}`;
+                    langBadge.textContent = langMeta ? langMeta.label : block.lang;
+                    speakerRow.appendChild(langBadge);
+                }
+
                 contentContainer.appendChild(speakerRow);
 
                 // 2) PREVIEW Y POPUP DE REDACCIÓN DEL GUIÓN
@@ -399,9 +434,9 @@ export class EscaletaUI {
                 });
                 contentContainer.appendChild(input);
 
-                // Opciones de fondo y "Todo el programa"
+                // Opciones de fondo, "Todo el programa", bucle y fades
                 const audioOptionsRow = document.createElement('div');
-                audioOptionsRow.style.cssText = 'display:flex; align-items:center; gap:15px; font-size:12px; color:#475569;';
+                audioOptionsRow.style.cssText = 'display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; font-size:12px; color:#475569;';
 
                 // Checkbox: Suena de fondo
                 const bgLabel = document.createElement('label');
@@ -437,6 +472,51 @@ export class EscaletaUI {
                 fullProgLabel.appendChild(document.createTextNode('🎵 Todo el programa'));
                 audioOptionsRow.appendChild(fullProgLabel);
 
+                // Checkbox: Bucle (Loop)
+                const loopLabel = document.createElement('label');
+                loopLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#0284c7; font-weight:600;';
+                loopLabel.title = 'Si termina el audio antes del fin del programa o bloque, vuelve a empezar desde el principio';
+                const loopCheck = document.createElement('input');
+                loopCheck.type = 'checkbox';
+                loopCheck.checked = !!block.loop;
+                loopCheck.addEventListener('change', (e) => {
+                    block.loop = e.target.checked;
+                    this.notifyUpdate();
+                });
+                loopLabel.appendChild(loopCheck);
+                loopLabel.appendChild(document.createTextNode('🔁 Bucle'));
+                audioOptionsRow.appendChild(loopLabel);
+
+                // Checkbox: Fade In
+                const fadeInLabel = document.createElement('label');
+                fadeInLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#6d28d9; font-weight:500;';
+                fadeInLabel.title = 'Activar entrada suave de volumen al empezar el audio';
+                const fadeInCheck = document.createElement('input');
+                fadeInCheck.type = 'checkbox';
+                fadeInCheck.checked = !!block.fadeIn;
+                fadeInCheck.addEventListener('change', (e) => {
+                    block.fadeIn = e.target.checked;
+                    this.notifyUpdate();
+                });
+                fadeInLabel.appendChild(fadeInCheck);
+                fadeInLabel.appendChild(document.createTextNode('📈 Fade In'));
+                audioOptionsRow.appendChild(fadeInLabel);
+
+                // Checkbox: Fade Out
+                const fadeOutLabel = document.createElement('label');
+                fadeOutLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#6d28d9; font-weight:500;';
+                fadeOutLabel.title = 'Activar salida suave de volumen al parar o terminar el audio';
+                const fadeOutCheck = document.createElement('input');
+                fadeOutCheck.type = 'checkbox';
+                fadeOutCheck.checked = !!block.fadeOut;
+                fadeOutCheck.addEventListener('change', (e) => {
+                    block.fadeOut = e.target.checked;
+                    this.notifyUpdate();
+                });
+                fadeOutLabel.appendChild(fadeOutCheck);
+                fadeOutLabel.appendChild(document.createTextNode('📉 Fade Out'));
+                audioOptionsRow.appendChild(fadeOutLabel);
+
                 contentContainer.appendChild(audioOptionsRow);
             }
 
@@ -468,9 +548,10 @@ export class EscaletaUI {
                         btnSpeak.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
                     } else if (block.content && block.content.trim() !== '') {
                         const utterance = new SpeechSynthesisUtterance(block.content);
-                        utterance.lang = 'es-ES';
+                        const blockLang = block.lang || 'es-ES';
+                        utterance.lang = blockLang;
                         if (typeof window.getVoiceByURI === 'function') {
-                            const selectedVoice = window.getVoiceByURI(block.voiceURI);
+                            const selectedVoice = window.getVoiceByURI(block.voiceURI, blockLang);
                             if (selectedVoice) utterance.voice = selectedVoice;
                         }
                         utterance.onstart = () => btnSpeak.innerHTML = '<i class="fa-solid fa-stop"></i>';
@@ -550,6 +631,15 @@ export class EscaletaUI {
 
         let recognition = null;
         let isDictating = false;
+        let isRestartingLang = false;
+        let currentLang = block.lang || getSavedDictationLang();
+        if (!DICTATION_LANGUAGES.some(l => l.code === currentLang)) {
+            currentLang = 'es-ES';
+        }
+
+        const langOptionsHtml = DICTATION_LANGUAGES.map(l =>
+            `<option value="${l.code}" ${l.code === currentLang ? 'selected' : ''}>${l.label}</option>`
+        ).join('');
 
         Swal.fire({
             title: '<div style="display:flex;align-items:center;gap:10px;justify-content:center;color:#0284c7;"><i class="fa-solid fa-file-lines"></i> Redactar Guión de Radio</div>',
@@ -566,15 +656,20 @@ export class EscaletaUI {
                             <label style="font-size:13px;font-weight:600;color:#334155;margin:0;">
                                 <i class="fa-solid fa-align-left" style="color:#0284c7;"></i> Texto a leer en antena:
                             </label>
-                            <button type="button" id="swalBtnDictate" style="background:#f0fdf4; border:1px solid #86efac; color:#15803d; border-radius:20px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
-                                <i class="fa-solid fa-microphone"></i> <span>Dictar por voz</span>
-                            </button>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <select id="swalDictateLang" title="Idioma para dictado por voz y lectura" style="padding:5px 10px;font-size:12px;font-weight:600;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:20px;cursor:pointer;outline:none;">
+                                    ${langOptionsHtml}
+                                </select>
+                                <button type="button" id="swalBtnDictate" style="background:#f0fdf4; border:1px solid #86efac; color:#15803d; border-radius:20px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+                                    <i class="fa-solid fa-microphone"></i> <span>Dictar por voz</span>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Estado dinámico de voz -->
                         <div id="swalVoiceFeedback" style="display:none; margin-bottom:8px; padding:8px 12px; border-radius:6px; font-size:12px; align-items:center; gap:8px;"></div>
 
-                        <textarea id="swalContent" rows="11" placeholder="Escribe aquí el guión o pulsa 'Dictar por voz' para hablar..." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;line-height:1.6;font-family:inherit;resize:vertical;">${(block.content || '').replace(/</g, '&lt;')}</textarea>
+                        <textarea id="swalContent" rows="11" placeholder="Escribe aquí el guión o pulsa 'Dictar por voz' para hablar en el idioma seleccionado..." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;line-height:1.6;font-family:inherit;resize:vertical;">${(block.content || '').replace(/</g, '&lt;')}</textarea>
                         
                         <!-- Barra de herramientas para alumnos: puntuación rápida -->
                         <div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;">
@@ -604,6 +699,7 @@ export class EscaletaUI {
             confirmButtonColor: '#0284c7',
             willClose: () => {
                 isDictating = false;
+                isRestartingLang = false;
                 if (recognition) {
                     try {
                         recognition.stop();
@@ -615,7 +711,13 @@ export class EscaletaUI {
                 const textarea = document.getElementById('swalContent');
                 const counter = document.getElementById('swalCounter');
                 const btnDictate = document.getElementById('swalBtnDictate');
+                const langSelect = document.getElementById('swalDictateLang');
                 const feedback = document.getElementById('swalVoiceFeedback');
+
+                const getCurrentLangLabel = () => {
+                    const meta = DICTATION_LANGUAGES.find(l => l.code === currentLang);
+                    return meta ? meta.label : currentLang;
+                };
 
                 const updateCount = () => {
                     const w = textarea.value.trim().split(/\s+/).filter(x => x.length > 0).length;
@@ -653,44 +755,22 @@ export class EscaletaUI {
                     btnDictate.innerHTML = '<i class="fa-solid fa-circle-dot fa-fade" style="color:#ef4444;"></i> <span>Detener dictado</span>';
                 };
 
-                const startVoiceDictation = () => {
-                    if (!isSpeechSupported) {
-                        feedback.style.display = 'flex';
-                        feedback.style.background = '#fffbeb';
-                        feedback.style.border = '1px solid #fde68a';
-                        feedback.style.color = '#b45309';
-                        feedback.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> El dictado por voz requiere Google Chrome, Microsoft Edge o Safari.';
-                        return;
-                    }
-
-                    if (isDictating) {
-                        isDictating = false;
-                        if (recognition) {
-                            try { recognition.stop(); } catch(e) {}
-                        }
-                        setNormalButtonUI();
-                        feedback.style.display = 'flex';
-                        feedback.style.background = '#f0fdf4';
-                        feedback.style.border = '1px solid #bbf7d0';
-                        feedback.style.color = '#166534';
-                        feedback.innerHTML = '<i class="fa-solid fa-circle-check"></i> Dictado finalizado. Puedes revisar el texto o pulsar "Dictar por voz" para continuar.';
-                        return;
-                    }
-
+                const launchRecognition = () => {
                     try {
                         recognition = new SpeechRecognition();
-                        recognition.lang = 'es-ES';
+                        recognition.lang = currentLang;
                         recognition.continuous = true;
                         recognition.interimResults = true;
 
                         recognition.onstart = () => {
                             isDictating = true;
+                            isRestartingLang = false;
                             setActiveButtonUI();
                             feedback.style.display = 'flex';
                             feedback.style.background = '#fef2f2';
                             feedback.style.border = '1px dashed #fca5a5';
                             feedback.style.color = '#991b1b';
-                            feedback.innerHTML = '<i class="fa-solid fa-microphone-lines"></i> <b>Escuchando...</b> Habla claro al micrófono de tu dispositivo';
+                            feedback.innerHTML = `<i class="fa-solid fa-microphone-lines"></i> <b>Escuchando (${getCurrentLangLabel()})...</b> Habla claro al micrófono`;
                         };
 
                         recognition.onresult = (event) => {
@@ -701,14 +781,14 @@ export class EscaletaUI {
                                 if (res.isFinal) {
                                     let clean = transcript.trim();
                                     if (clean) {
-                                        // Conversión inteligente de comandos de dictado comunes
+                                        // Conversión inteligente de comandos de dictado (Español, Inglés y Francés)
                                         clean = clean
-                                            .replace(/\\bpunto y aparte\\b/gi, '.\\n')
-                                            .replace(/\\bpunto y seguido\\b/gi, '. ')
-                                            .replace(/\\bdos puntos\\b/gi, ': ')
-                                            .replace(/\\bsigno de interrogación\\b/gi, '?')
-                                            .replace(/\\bsigno de exclamación\\b/gi, '!')
-                                            .replace(/\\s+([.,:?!])/g, '$1');
+                                            .replace(/\b(punto y aparte|new paragraph|à la ligne|a la ligne|nouveau paragraphe)\b/gi, '.\n')
+                                            .replace(/\b(punto y seguido|full stop)\b/gi, '. ')
+                                            .replace(/\b(dos puntos|deux points)\b/gi, ': ')
+                                            .replace(/\b(signo de interrogación|question mark|point d'interrogation|point d’interrogation)\b/gi, '?')
+                                            .replace(/\b(signo de exclamación|exclamation mark|exclamation point|point d'exclamation|point d’exclamation)\b/gi, '!')
+                                            .replace(/\s+([.,:?!])/g, '$1');
 
                                         let formatted = clean;
                                         const currentVal = textarea.value;
@@ -727,19 +807,19 @@ export class EscaletaUI {
                                         updateCount();
                                         textarea.scrollTop = textarea.scrollHeight;
                                     }
-                                    feedback.innerHTML = `<span style="color:#15803d;"><i class="fa-solid fa-check"></i> Reconocido: "<b>${clean}</b>"</span>`;
+                                    feedback.innerHTML = `<span style="color:#15803d;"><i class="fa-solid fa-check"></i> Reconocido (${getCurrentLangLabel()}): "<b>${clean}</b>"</span>`;
                                 } else {
                                     interim += transcript;
                                 }
                             }
                             if (interim) {
-                                feedback.innerHTML = `<span style="color:#b91c1c;"><i class="fa-solid fa-circle-dot fa-fade" style="color:#ef4444;"></i> Escuchando: <i>"${interim}"</i></span>`;
+                                feedback.innerHTML = `<span style="color:#b91c1c;"><i class="fa-solid fa-circle-dot fa-fade" style="color:#ef4444;"></i> Escuchando (${getCurrentLangLabel()}): <i>"${interim}"</i></span>`;
                             }
                         };
 
                         recognition.onerror = (e) => {
                             console.warn('SpeechRecognition error:', e.error);
-                            if (e.error === 'no-speech') return;
+                            if (e.error === 'no-speech' || isRestartingLang) return;
                             isDictating = false;
                             setNormalButtonUI();
                             feedback.style.display = 'flex';
@@ -750,13 +830,17 @@ export class EscaletaUI {
                                 feedback.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> <b>Permiso denegado:</b> Debes permitir el uso del micrófono en el navegador para dictar.';
                             } else if (e.error === 'network') {
                                 feedback.innerHTML = '<i class="fa-solid fa-wifi" style="color:#d97706;"></i> Se necesita conexión a Internet para el dictado por voz.';
+                            } else if (e.error === 'language-not-supported') {
+                                feedback.innerHTML = `<i class="fa-solid fa-language" style="color:#d97706;"></i> Tu navegador no tiene soporte local para el idioma ${getCurrentLangLabel()}.`;
                             } else {
                                 feedback.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> Aviso de micrófono: ${e.error}`;
                             }
                         };
 
                         recognition.onend = () => {
-                            if (isDictating) {
+                            if (isRestartingLang) {
+                                launchRecognition();
+                            } else if (isDictating) {
                                 try {
                                     recognition.start();
                                 } catch (err) {
@@ -772,9 +856,53 @@ export class EscaletaUI {
                     } catch (err) {
                         console.error('Error starting recognition:', err);
                         isDictating = false;
+                        isRestartingLang = false;
                         setNormalButtonUI();
                     }
                 };
+
+                const startVoiceDictation = () => {
+                    if (!isSpeechSupported) {
+                        feedback.style.display = 'flex';
+                        feedback.style.background = '#fffbeb';
+                        feedback.style.border = '1px solid #fde68a';
+                        feedback.style.color = '#b45309';
+                        feedback.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> El dictado por voz requiere Google Chrome, Microsoft Edge o Safari.';
+                        return;
+                    }
+
+                    if (isDictating) {
+                        isDictating = false;
+                        isRestartingLang = false;
+                        if (recognition) {
+                            try { recognition.stop(); } catch(e) {}
+                        }
+                        setNormalButtonUI();
+                        feedback.style.display = 'flex';
+                        feedback.style.background = '#f0fdf4';
+                        feedback.style.border = '1px solid #bbf7d0';
+                        feedback.style.color = '#166534';
+                        feedback.innerHTML = '<i class="fa-solid fa-circle-check"></i> Dictado finalizado. Puedes revisar el texto o pulsar "Dictar por voz" para continuar.';
+                        return;
+                    }
+
+                    launchRecognition();
+                };
+
+                langSelect.addEventListener('change', () => {
+                    currentLang = langSelect.value || 'es-ES';
+                    try { localStorage.setItem(DICTATION_LANG_STORAGE_KEY, currentLang); } catch (_) {}
+                    if (isDictating && recognition) {
+                        isRestartingLang = true;
+                        try {
+                            recognition.stop();
+                        } catch (_) {
+                            launchRecognition();
+                        }
+                    } else if (feedback.style.display !== 'none') {
+                        feedback.innerHTML = `<i class="fa-solid fa-language" style="color:#0284c7;"></i> Idioma de dictado cambiado a <b>${getCurrentLangLabel()}</b>.`;
+                    }
+                });
 
                 btnDictate.addEventListener('click', startVoiceDictation);
 
@@ -788,10 +916,13 @@ export class EscaletaUI {
             if (result.isConfirmed) {
                 const newSpeaker = document.getElementById('swalSpeaker').value.trim();
                 const newContent = document.getElementById('swalContent').value;
+                const newLang = document.getElementById('swalDictateLang').value || 'es-ES';
                 const syncDur = document.getElementById('swalSyncDuration').checked;
 
                 block.speaker = newSpeaker;
                 block.content = newContent;
+                block.lang = newLang;
+                try { localStorage.setItem(DICTATION_LANG_STORAGE_KEY, newLang); } catch (_) {}
 
                 const words = newContent.trim().split(/\s+/).filter(w => w.length > 0).length;
                 const sec = Math.max(2, Math.round((words / 130) * 60));

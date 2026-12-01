@@ -4,7 +4,7 @@ import { authService } from './services/authService.js?v=2';
 import { dbService } from './services/dbService.js?v=7';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { AudioBoard } from './components/AudioBoard.js?v=10';
+import { AudioBoard } from './components/AudioBoard.js?v=11';
 
 let currentProgram = new Program();
 let audioBoard = null;
@@ -90,11 +90,13 @@ window.studioVoices = [];
 
 function initVoices() {
     const populate = () => {
-        window.studioVoices = speechSynthesis.getVoices().filter(v =>
-            v.lang.startsWith('es') || v.name.toLowerCase().includes('español') || v.name.toLowerCase().includes('spanish')
+        const all = speechSynthesis.getVoices();
+        window.studioVoices = all.filter(v =>
+            v.lang.startsWith('es') || v.lang.startsWith('en') || v.lang.startsWith('fr') ||
+            v.lang.startsWith('de') || v.lang.startsWith('it') || v.lang.startsWith('pt')
         );
         if (window.studioVoices.length === 0) {
-            window.studioVoices = speechSynthesis.getVoices(); // fallback: all voices
+            window.studioVoices = all; // fallback: all voices
         }
     };
     if (typeof speechSynthesis !== 'undefined') {
@@ -107,7 +109,7 @@ function initVoices() {
 
 /**
  * Opens a full-screen text popup with TTS controls.
- * block: { content, voiceURI }
+ * block: { content, voiceURI, lang }
  */
 window.openTextInAntena = function(block) {
     const readerRow = document.getElementById('studio-text-reader-row');
@@ -125,15 +127,30 @@ window.openTextInAntena = function(block) {
     }
     contentDiv.innerHTML = speakerHtml + (block.content || '').replace(/</g, '&lt;').replace(/\n/g, '<br>');
 
-    // Populate voices
+    // Populate voices (prioritizing block.lang)
+    const blockLang = (block.lang || 'es-ES').toLowerCase();
+    const shortLang = blockLang.split('-')[0];
+    const sortedVoices = [...window.studioVoices].sort((a, b) => {
+        const aExact = a.lang.toLowerCase() === blockLang ? 0 : (a.lang.toLowerCase().startsWith(shortLang) ? 1 : 2);
+        const bExact = b.lang.toLowerCase() === blockLang ? 0 : (b.lang.toLowerCase().startsWith(shortLang) ? 1 : 2);
+        return aExact - bExact;
+    });
+
     voiceSel.innerHTML = '';
     let hasVoices = false;
-    window.studioVoices.forEach(v => {
+    let preselectedSet = false;
+    sortedVoices.forEach(v => {
         hasVoices = true;
         const opt = document.createElement('option');
         opt.value = v.voiceURI;
-        if (block.voiceURI === v.voiceURI) opt.selected = true;
-        opt.innerText = v.name.replace(/\n/g, '<br>'); //Microsoft |Google |Apple /gi, '');
+        if (block.voiceURI && block.voiceURI === v.voiceURI) {
+            opt.selected = true;
+            preselectedSet = true;
+        } else if (!block.voiceURI && !preselectedSet && v.lang.toLowerCase().startsWith(shortLang)) {
+            opt.selected = true;
+            preselectedSet = true;
+        }
+        opt.innerText = `${v.name} (${v.lang})`;
         voiceSel.appendChild(opt);
     });
     if (!hasVoices) voiceSel.innerHTML = '<option value="">Sin voces disponibles</option>';
@@ -165,7 +182,7 @@ window.openTextInAntena = function(block) {
         }
 
         const utterance = new SpeechSynthesisUtterance(block.content || '');
-        utterance.lang = 'es-ES';
+        utterance.lang = block.lang || 'es-ES';
 
         const selectedVoiceURI = voiceSel.value;
         const voice = window.studioVoices.find(v => v.voiceURI === selectedVoiceURI);
@@ -218,6 +235,12 @@ function renderEscaleta() {
                 speakerBadge.style.cssText = 'font-size:11px;font-weight:700;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:10px;margin-right:8px;flex-shrink:0;';
                 el.appendChild(speakerBadge);
             }
+            if (block.lang && block.lang !== 'es-ES') {
+                const langBadge = document.createElement('span');
+                langBadge.innerText = block.lang.toUpperCase();
+                langBadge.style.cssText = 'font-size:10px;font-weight:700;color:#4338ca;background:#e0e7ff;padding:2px 6px;border-radius:8px;margin-right:8px;flex-shrink:0;';
+                el.appendChild(langBadge);
+            }
 
             // Show first line as preview; click opens full text
             const preview = document.createElement('div');
@@ -241,6 +264,15 @@ function renderEscaleta() {
             ico.innerText = icons[block.category] || '🔊';
             ico.style.fontSize = '1.2em';
             el.insertBefore(ico, title);
+
+            if (block.loop || block.fadeIn || block.fadeOut) {
+                const badges = document.createElement('span');
+                badges.style.cssText = 'font-size:11px; color:#64748b; display:inline-flex; gap:5px; margin-left:auto; flex-shrink:0;';
+                if (block.loop) badges.innerHTML += '<span style="background:#e0f2fe;color:#0284c7;padding:2px 6px;border-radius:8px;font-weight:700;">🔁 Bucle</span>';
+                if (block.fadeIn) badges.innerHTML += '<span style="background:#ede9fe;color:#6d28d9;padding:2px 6px;border-radius:8px;font-weight:700;">📈 Fade In</span>';
+                if (block.fadeOut) badges.innerHTML += '<span style="background:#ede9fe;color:#6d28d9;padding:2px 6px;border-radius:8px;font-weight:700;">📉 Fade Out</span>';
+                el.appendChild(badges);
+            }
         }
 
         container.appendChild(el);
@@ -300,7 +332,10 @@ function initMixer() {
             if (audioBoard) {
                 audioBoard.audioBlocks.filter(b => b.category === def.key && b.audioUrl).forEach(b => {
                     const p = audioBoard.players[b.audioUrl];
-                    if (p && !p.paused) p.volume = v * masterVol;
+                    if (p && !p.paused) {
+                        const factor = p._fadeFactor !== undefined ? p._fadeFactor : 1.0;
+                        p.volume = Math.max(0, Math.min(1.0, v * masterVol * factor));
+                    }
                 });
             }
             if (def.key === 'efectos') {
@@ -322,7 +357,8 @@ function initMixer() {
             Object.entries(audioBoard.players).forEach(([url, p]) => {
                 const block = audioBoard.audioBlocks.find(b => b.audioUrl === url);
                 if (block && p && !p.paused) {
-                    p.volume = (channelVolumes[block.category] || 1.0) * v;
+                    const factor = p._fadeFactor !== undefined ? p._fadeFactor : 1.0;
+                    p.volume = Math.max(0, Math.min(1.0, (channelVolumes[block.category] || 1.0) * v * factor));
                 }
             });
         }

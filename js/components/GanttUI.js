@@ -185,7 +185,12 @@ export class GanttUI {
             const cleanContent = (block.content || 'Guión de texto').replace(/\s+/g, ' ').trim();
             displayTitle = speakerTag + cleanContent;
         } else {
-            displayTitle = (block.isFullProgram ? '🎵 [TODO EL PROGRAMA] ' : '') + (block.title || 'Audio');
+            const flags = [
+                block.loop ? '🔁' : '',
+                block.fadeIn ? '📈' : '',
+                block.fadeOut ? '📉' : ''
+            ].filter(Boolean).join('');
+            displayTitle = (block.isFullProgram ? '🎵 [TODO EL PROGRAMA] ' : '') + (flags ? flags + ' ' : '') + (block.title || 'Audio');
         }
 
         const contentDiv = document.createElement('div');
@@ -307,10 +312,26 @@ export class GanttUI {
                         </div>
                     </div>
                     ${isAudio ? `
-                        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#0f766e;cursor:pointer;margin-top:5px;font-weight:600;">
-                            <input type="checkbox" id="ganttFullProg" ${block.isFullProgram ? 'checked' : ''} style="width:16px;height:16px;">
-                            <span>Marcar como música para "Todo el programa"</span>
-                        </label>
+                        <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+                            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#0f766e;cursor:pointer;font-weight:600;">
+                                <input type="checkbox" id="ganttFullProg" ${block.isFullProgram ? 'checked' : ''} style="width:16px;height:16px;">
+                                <span>🎵 Marcar como música para "Todo el programa"</span>
+                            </label>
+                            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#0284c7;cursor:pointer;font-weight:600;">
+                                <input type="checkbox" id="ganttLoop" ${block.loop ? 'checked' : ''} style="width:16px;height:16px;">
+                                <span>🔁 Reproducción en bucle (repetir si termina antes)</span>
+                            </label>
+                            <div style="display:flex; gap:16px; margin-top:2px;">
+                                <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#334155;cursor:pointer;font-weight:600;">
+                                    <input type="checkbox" id="ganttFadeIn" ${block.fadeIn ? 'checked' : ''} style="width:16px;height:16px;">
+                                    <span>📈 Fade In</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#334155;cursor:pointer;font-weight:600;">
+                                    <input type="checkbox" id="ganttFadeOut" ${block.fadeOut ? 'checked' : ''} style="width:16px;height:16px;">
+                                    <span>📉 Fade Out</span>
+                                </label>
+                            </div>
+                        </div>
                     ` : ''}
                 </div>
             `,
@@ -333,6 +354,12 @@ export class GanttUI {
                         block.isBackground = true;
                         block.startTime = "00:00";
                     }
+                    const loopCheck = document.getElementById('ganttLoop');
+                    const fadeInCheck = document.getElementById('ganttFadeIn');
+                    const fadeOutCheck = document.getElementById('ganttFadeOut');
+                    if (loopCheck) block.loop = loopCheck.checked;
+                    if (fadeInCheck) block.fadeIn = fadeInCheck.checked;
+                    if (fadeOutCheck) block.fadeOut = fadeOutCheck.checked;
                 }
 
                 if (this.onUpdateCallback) {

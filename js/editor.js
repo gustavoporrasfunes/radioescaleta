@@ -4,8 +4,8 @@ import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=8';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { EscaletaUI } from './components/EscaletaUI.js?v=9';
-import { GanttUI } from './components/GanttUI.js?v=5';
+import { EscaletaUI } from './components/EscaletaUI.js?v=10';
+import { GanttUI } from './components/GanttUI.js?v=6';
 import { downloadPDF } from './utils/pdfGenerator.js?v=2';
 
 let currentProgram = new Program();
@@ -472,9 +472,8 @@ document.addEventListener('DOMContentLoaded', () => {
     window.availableVoices = [];
     function populateVoiceList() {
         if (typeof speechSynthesis === 'undefined') return;
-        window.availableVoices = speechSynthesis.getVoices().filter(v => 
-            v.lang.startsWith('es') || v.name.toLowerCase().includes('español') || v.name.toLowerCase().includes('spanish')
-        );
+        const allVoices = speechSynthesis.getVoices();
+        window.availableVoices = allVoices.length > 0 ? allVoices : [];
         window.dispatchEvent(new Event('tts_voices_loaded'));
     }
     
@@ -485,9 +484,17 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(populateVoiceList, 500); // Fallback
     }
     
-    window.getVoiceByURI = function(uri) {
+    window.getVoiceByURI = function(uri, preferredLang = 'es-ES') {
         if (!window.availableVoices || window.availableVoices.length === 0) return null;
-        return window.availableVoices.find(v => v.voiceURI === uri) || window.availableVoices[0];
+        if (uri) {
+            const byUri = window.availableVoices.find(v => v.voiceURI === uri);
+            if (byUri) return byUri;
+        }
+        const langCode = (preferredLang || 'es-ES').toLowerCase();
+        const shortCode = langCode.split('-')[0];
+        return window.availableVoices.find(v => v.lang.toLowerCase() === langCode)
+            || window.availableVoices.find(v => v.lang.toLowerCase().startsWith(shortCode))
+            || window.availableVoices[0];
     };
 
 
@@ -575,7 +582,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btnAddAudio').addEventListener('click', () => {
         openLibraryModal(null, (selected) => {
-            window.addAudioWithTimeCalculation(selected.title, selected.url, selected.category);
+            window.addAudioWithTimeCalculation(selected.title, selected.url, selected.category, {
+                loop: !!selected.loop,
+                fadeIn: !!selected.fadeIn,
+                fadeOut: !!selected.fadeOut
+            });
         });
     });
 
@@ -583,7 +594,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.audio-category').forEach(el => {
         el.addEventListener('click', () => {
             openLibraryModal(el.dataset.category, (selected) => {
-                window.addAudioWithTimeCalculation(selected.title, selected.url, selected.category);
+                window.addAudioWithTimeCalculation(selected.title, selected.url, selected.category, {
+                    loop: !!selected.loop,
+                    fadeIn: !!selected.fadeIn,
+                    fadeOut: !!selected.fadeOut
+                });
             });
         });
     });
@@ -622,6 +637,23 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="musica">🎵 Música de fondo</option>
                                 </select>
                             </div>
+                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">
+                                <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:8px;">Opciones de reproducción en la escaleta (opcional):</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:10px 16px;">
+                                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#0284c7;font-weight:600;">
+                                        <input type="checkbox" id="swalOptLoop" style="width:16px;height:16px;accent-color:#0284c7;">
+                                        <span>🔁 Reproducir en bucle</span>
+                                    </label>
+                                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#6d28d9;font-weight:600;">
+                                        <input type="checkbox" id="swalOptFadeIn" style="width:16px;height:16px;accent-color:#6d28d9;">
+                                        <span>📈 Fade In</span>
+                                    </label>
+                                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#6d28d9;font-weight:600;">
+                                        <input type="checkbox" id="swalOptFadeOut" style="width:16px;height:16px;accent-color:#6d28d9;">
+                                        <span>📉 Fade Out</span>
+                                    </label>
+                                </div>
+                            </div>
                             <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:8px;padding:12px;">
                                 <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13px;color:#166534;font-weight:600;">
                                     <input type="checkbox" id="swalAssignPreloaded" style="width:18px;height:18px;accent-color:#16a34a;margin-top:2px;" ${wantsPreloaded ? 'checked' : ''}>
@@ -654,12 +686,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         const title = document.getElementById('swalUploadTitle').value.trim() || cleanName;
                         const category = document.getElementById('swalUploadCat').value;
                         const assignPreloaded = document.getElementById('swalAssignPreloaded').checked;
-                        return { title, category, assignPreloaded };
+                        const loop = document.getElementById('swalOptLoop').checked;
+                        const fadeIn = document.getElementById('swalOptFadeIn').checked;
+                        const fadeOut = document.getElementById('swalOptFadeOut').checked;
+                        return { title, category, assignPreloaded, loop, fadeIn, fadeOut };
                     }
                 });
 
                 if (!catResult.isConfirmed) return;
-                const { title: finalTitle, category: chosenCategory, assignPreloaded } = catResult.value;
+                const { title: finalTitle, category: chosenCategory, assignPreloaded, loop, fadeIn, fadeOut } = catResult.value;
 
                 // 2. Mostrar modal interactivo con barra de progreso
                 Swal.fire({
@@ -702,7 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (status) status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Añadiendo a la escaleta...';
 
                 const escaletaCat = (chosenCategory === 'sintonias_precargadas') ? 'sintonia' : chosenCategory;
-                await window.addAudioWithTimeCalculation(finalTitle, result.url, escaletaCat);
+                await window.addAudioWithTimeCalculation(finalTitle, result.url, escaletaCat, { loop, fadeIn, fadeOut });
 
                 // 5. Guardar de forma inmediata e infalible en Sintonías Precargadas si aplica
                 if (assignPreloaded || chosenCategory === 'sintonias_precargadas') {
@@ -967,9 +1002,21 @@ function openLibraryModal(category = null, onSelect = null) {
         onSelectAudioCallback = onSelect;
     } else if (!onSelectAudioCallback) {
         onSelectAudioCallback = (selected) => {
-            window.addAudioWithTimeCalculation(selected.title, selected.url, selected.category);
+            window.addAudioWithTimeCalculation(selected.title, selected.url, selected.category, {
+                loop: !!selected.loop,
+                fadeIn: !!selected.fadeIn,
+                fadeOut: !!selected.fadeOut
+            });
         };
     }
+
+    // Resetear checkboxes opcionales al abrir modal para dejar cortes limpios por defecto
+    const optLoop = document.getElementById('modalOptLoop');
+    const optFadeIn = document.getElementById('modalOptFadeIn');
+    const optFadeOut = document.getElementById('modalOptFadeOut');
+    if (optLoop) optLoop.checked = false;
+    if (optFadeIn) optFadeIn.checked = false;
+    if (optFadeOut) optFadeOut.checked = false;
 
     // Refrescar la librería de sonidos en segundo plano para asegurar que siempre esté actualizada
     loadSharedLibrary();
@@ -1231,9 +1278,12 @@ function renderCategoryAudioList(category, reloadIfEmpty = true) {
             btnUse.onclick = () => {
                 stopPreviewAudio();
                 const soundUrl = (item.url || '').replace('res.cloudinary.com', 'res-1.cloudinary.com');
+                const loop = !!document.getElementById('modalOptLoop')?.checked;
+                const fadeIn = !!document.getElementById('modalOptFadeIn')?.checked;
+                const fadeOut = !!document.getElementById('modalOptFadeOut')?.checked;
                 modal.style.display = 'none';
                 if (onSelectAudioCallback) {
-                    onSelectAudioCallback({ category: actualCategory, title: item.title, url: soundUrl });
+                    onSelectAudioCallback({ category: actualCategory, title: item.title, url: soundUrl, loop, fadeIn, fadeOut });
                 }
             };
 
@@ -1426,7 +1476,7 @@ function openConfigureSoundboardModal(pad, index) {
 
 
 
-window.addAudioWithTimeCalculation = function(title, rawUrl, category) {
+window.addAudioWithTimeCalculation = function(title, rawUrl, category, options = {}) {
     return new Promise((resolve) => {
         const url = (rawUrl || '').replace('res.cloudinary.com', 'res-1.cloudinary.com');
         import('./utils/timeUtils.js').then(module => {
@@ -1452,7 +1502,10 @@ window.addAudioWithTimeCalculation = function(title, rawUrl, category) {
                     category: category,
                     startTime: module.secondsToTime(startSec),
                     endTime: module.secondsToTime(endSec),
-                    maxDuration: durSec
+                    maxDuration: durSec,
+                    loop: !!options.loop,
+                    fadeIn: !!options.fadeIn,
+                    fadeOut: !!options.fadeOut
                 });
 
                 resolve();

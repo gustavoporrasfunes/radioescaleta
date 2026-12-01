@@ -224,6 +224,18 @@
 
                 <!-- Vista 2: Lista de Audios desplegada -->
                 <div id="modalAudioListWrapper" style="display: none;">
+                    <div id="modalAudioAddOptions" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:12px; color:#334155;">
+                        <span style="font-weight:700; color:#475569;"><i class="fa-solid fa-sliders" style="color:#00acc1;"></i> Opciones al añadir:</span>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:600; color:#0284c7;" title="Si el audio termina antes de acabar el programa o bloque, vuelve a empezar desde el principio">
+                            <input type="checkbox" id="modalOptLoop" style="width:15px; height:15px; accent-color:#0284c7;"> 🔁 En bucle
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:600; color:#6d28d9;" title="Entrada suave de volumen al iniciar el audio">
+                            <input type="checkbox" id="modalOptFadeIn" style="width:15px; height:15px; accent-color:#6d28d9;"> 📈 Fade In
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:600; color:#6d28d9;" title="Salida suave de volumen al detener o finalizar el audio">
+                            <input type="checkbox" id="modalOptFadeOut" style="width:15px; height:15px; accent-color:#6d28d9;"> 📉 Fade Out
+                        </label>
+                    </div>
                     <ul class="library-list" id="libraryList">
                         <!-- Items cargados dinámicamente -->
                     </ul>
@@ -309,7 +321,7 @@
     <audio id="globalAudioPlayer" style="display:none;"></audio>
 
     <!-- Scripts (Módulos JS) -->
-    <script type="module" src="./js/editor.js?v=61"></script>
+    <script type="module" src="./js/editor.js?v=62"></script>
     <div id="toastMessage" style="visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 5px; padding: 16px; position: fixed; z-index: 2000; left: 50%; bottom: 30px; transform: translateX(-50%); opacity: 0; transition: opacity 0.3s, visibility 0.3s;">Guardado correctamente</div>
 </body>
 </html>

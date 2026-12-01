@@ -71,7 +71,7 @@ export class Program {
         p.blocks = (data.blocks || []).map(bData => {
             let block;
             if (bData.type === 'text') {
-                block = new TextBlock(bData.content, bData.id, bData.speaker || "");
+                block = new TextBlock(bData.content, bData.id, bData.speaker || "", bData.lang || "es-ES");
             } else if (bData.type === 'audio') {
                 block = new AudioBlock(
                     bData.category, 
@@ -80,7 +80,10 @@ export class Program {
                     bData.keyboardKey, 
                     bData.id, 
                     bData.maxDuration || 0,
-                    !!bData.isFullProgram
+                    !!bData.isFullProgram,
+                    !!bData.loop,
+                    !!bData.fadeIn,
+                    !!bData.fadeOut
                 );
             }
             if (block) {
@@ -89,6 +92,12 @@ export class Program {
                 if (block.type === 'audio') {
                     block.isBackground = !!bData.isBackground;
                     block.isFullProgram = !!bData.isFullProgram;
+                    block.loop = !!bData.loop;
+                    block.fadeIn = !!bData.fadeIn;
+                    block.fadeOut = !!bData.fadeOut;
+                } else if (block.type === 'text') {
+                    block.lang = bData.lang || 'es-ES';
+                    if (bData.voiceURI) block.voiceURI = bData.voiceURI;
                 }
             }
             return block;

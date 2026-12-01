@@ -50,7 +50,12 @@ export class AudioBoard {
             const btnColor = catColors[block.category] || '#00acc1';
             btn.className = 'audio-btn';
             btn.style.background = btnColor;
-            btn.title = block.title;
+            const featureTags = [
+                block.loop ? 'Bucle 🔁' : '',
+                block.fadeIn ? 'Fade In 📈' : '',
+                block.fadeOut ? 'Fade Out 📉' : ''
+            ].filter(Boolean);
+            btn.title = block.title + (featureTags.length ? ` (${featureTags.join(', ')})` : '');
             btn.id = 'btn-audio-' + block.id;
 
             let iconClass = 'fa-music';
@@ -83,6 +88,16 @@ export class AudioBoard {
             btn.addEventListener('click', () => this.toggleAudio(block, btn));
             btnWrapper.appendChild(btn);
             btnWrapper.appendChild(titleLabel);
+
+            if (block.loop || block.fadeIn || block.fadeOut) {
+                const flagsDiv = document.createElement('div');
+                flagsDiv.style.cssText = 'font-size:10px; color:#64748b; display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin-top:2px;';
+                if (block.loop) flagsDiv.innerHTML += '<span title="Reproducción en bucle" style="background:#e0f2fe;color:#0284c7;padding:1px 5px;border-radius:6px;font-weight:700;">🔁</span>';
+                if (block.fadeIn) flagsDiv.innerHTML += '<span title="Fade In activo" style="background:#ede9fe;color:#6d28d9;padding:1px 5px;border-radius:6px;font-weight:700;">📈In</span>';
+                if (block.fadeOut) flagsDiv.innerHTML += '<span title="Fade Out activo" style="background:#ede9fe;color:#6d28d9;padding:1px 5px;border-radius:6px;font-weight:700;">📉Out</span>';
+                btnWrapper.appendChild(flagsDiv);
+            }
+
             wrapperDiv.appendChild(btnWrapper);
         });
 
@@ -242,6 +257,74 @@ export class AudioBoard {
         }
     }
 
+    _clearFade(player) {
+        if (player && player._fadeInterval) {
+            clearInterval(player._fadeInterval);
+            player._fadeInterval = null;
+        }
+        if (player) {
+            player._isFadingOut = false;
+        }
+    }
+
+    _applyPlayerVolume(player, block) {
+        if (!player || !block) return;
+        const catVol = this.channelVolumes[block.category] !== undefined ? this.channelVolumes[block.category] : 1.0;
+        const factor = player._fadeFactor !== undefined ? player._fadeFactor : 1.0;
+        player.volume = Math.max(0, Math.min(1.0, catVol * this._masterVol * factor));
+    }
+
+    _startFadeIn(player, block, durationMs = 1800) {
+        this._clearFade(player);
+        const dur = (Number.isFinite(player.duration) && player.duration > 0)
+            ? Math.min(durationMs, Math.max(300, player.duration * 350))
+            : durationMs;
+        player._fadeFactor = 0.0;
+        this._applyPlayerVolume(player, block);
+        const startTime = Date.now();
+        player._fadeInterval = setInterval(() => {
+            if (player.paused) {
+                this._clearFade(player);
+                player._fadeFactor = 1.0;
+                return;
+            }
+            const progress = Math.min(1.0, (Date.now() - startTime) / dur);
+            player._fadeFactor = progress;
+            this._applyPlayerVolume(player, block);
+            if (progress >= 1.0) {
+                this._clearFade(player);
+                player._fadeFactor = 1.0;
+            }
+        }, 30);
+    }
+
+    _startFadeOutAndStop(player, block, btnElement, durationMs = 1800) {
+        this._clearFade(player);
+        player._isFadingOut = true;
+        if (btnElement) btnElement.style.opacity = '0.72';
+        const dur = Math.max(250, durationMs);
+        const startFactor = player._fadeFactor !== undefined ? player._fadeFactor : 1.0;
+        const startTime = Date.now();
+        player._fadeInterval = setInterval(() => {
+            if (player.paused) {
+                this._clearFade(player);
+                player._fadeFactor = 1.0;
+                this.resetPlayingUI(btnElement);
+                return;
+            }
+            const progress = Math.min(1.0, (Date.now() - startTime) / dur);
+            player._fadeFactor = Math.max(0.0, startFactor * (1.0 - progress));
+            this._applyPlayerVolume(player, block);
+            if (progress >= 1.0) {
+                this._clearFade(player);
+                player.pause();
+                player.currentTime = 0;
+                player._fadeFactor = 1.0;
+                this.resetPlayingUI(btnElement);
+            }
+        }, 30);
+    }
+
     toggleAudio(block, btnElement) {
         let url = block.audioUrl;
         if (!url) return;
@@ -253,8 +336,23 @@ export class AudioBoard {
         let player = this.players[url];
 
         if (player && !player.paused) {
+            if (player._isFadingOut) {
+                // Segundo clic durante el fade-out: corte inmediato
+                this._clearFade(player);
+                player.pause();
+                player.currentTime = 0;
+                player._fadeFactor = 1.0;
+                this.resetPlayingUI(btnElement);
+                return;
+            }
+            if (block.fadeOut) {
+                this._startFadeOutAndStop(player, block, btnElement, 1800);
+                return;
+            }
+            this._clearFade(player);
             player.pause();
             player.currentTime = 0;
+            player._fadeFactor = 1.0;
             this.resetPlayingUI(btnElement);
             return;
         }
@@ -275,13 +373,30 @@ export class AudioBoard {
             this.audioContext.resume();
         }
 
-        const catVol = this.channelVolumes[block.category] || 1.0;
-        player.volume = catVol * this._masterVol;
+        this._clearFade(player);
+        player.loop = !!block.loop;
+        player._fadeFactor = block.fadeIn ? 0.0 : 1.0;
+        this._applyPlayerVolume(player, block);
         player.currentTime = 0;
+
+        player.ontimeupdate = () => {
+            if (!block.loop && block.fadeOut && !player._isFadingOut && !player.paused && Number.isFinite(player.duration) && player.duration > 2.5) {
+                const remaining = player.duration - player.currentTime;
+                if (remaining > 0.05 && remaining <= 1.8) {
+                    this._startFadeOutAndStop(player, block, btnElement, Math.max(300, remaining * 1000));
+                }
+            }
+        };
+
         player.play().then(() => {
             this.setPlayingUI(btnElement, player);
+            if (block.fadeIn) {
+                this._startFadeIn(player, block, 1800);
+            }
         }).catch(e => {
             console.error("Error reproduciendo audio:", e);
+            this._clearFade(player);
+            player._fadeFactor = 1.0;
             this.resetPlayingUI(btnElement);
             if (window.Swal) {
                 Swal.fire({
@@ -301,21 +416,23 @@ export class AudioBoard {
         if (!btnElement) return;
         btnElement.style.boxShadow = '';
         btnElement.style.transform = '';
+        btnElement.style.opacity = '';
         const i = btnElement.querySelector('i');
         if (i && btnElement.dataset.iconClass) i.className = 'fa-solid ' + btnElement.dataset.iconClass;
     }
 
     setPlayingUI(btnElement, player) {
+        if (!btnElement) return;
         btnElement.style.boxShadow = '0 0 15px #4caf50';
         btnElement.style.transform = 'scale(0.95)';
+        btnElement.style.opacity = '';
         const i = btnElement.querySelector('i');
         if (i) i.className = 'fa-solid fa-stop';
 
         player.onended = () => {
-            btnElement.style.boxShadow = '';
-            btnElement.style.transform = '';
-            const i2 = btnElement.querySelector('i');
-            if (i2 && btnElement.dataset.iconClass) i2.className = 'fa-solid ' + btnElement.dataset.iconClass;
+            this._clearFade(player);
+            player._fadeFactor = 1.0;
+            this.resetPlayingUI(btnElement);
         };
     }
 
