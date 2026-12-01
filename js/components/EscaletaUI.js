@@ -89,7 +89,7 @@ export class EscaletaUI {
         const startTime = data.startTime || defaultStart;
 
         if (type === 'text') {
-            const initialText = data.content || "Nuevo guión de radio...";
+            const initialText = data.content || "";
             const initialLang = data.lang || getSavedDictationLang();
             block = new TextBlock(initialText, null, data.speaker || "", initialLang);
             block.startTime = startTime;
@@ -382,8 +382,10 @@ export class EscaletaUI {
                 helper.style.cssText = 'color:#64748b; font-size:11px; display:flex; align-items:center; gap:6px;';
                 
                 const updateView = () => {
-                    const txt = block.content || '✏️ Haz clic aquí para escribir el guión...';
+                    const hasText = !!(block.content && block.content.trim().length > 0);
+                    const txt = hasText ? block.content : '✏️ Haz clic aquí para escribir el guión...';
                     textPreview.innerText = txt;
+                    textPreview.style.color = hasText ? '#1e293b' : '#94a3b8';
                     
                     const words = (block.content || "").trim().split(/\s+/).filter(w => w.length > 0).length;
                     const sec = Math.max(2, Math.round((words / 130) * 60));
@@ -623,7 +625,8 @@ export class EscaletaUI {
     openTextEditorModal(block, endInput, updateDurationDisplay, autoStartDictation = false) {
         if (document.body.classList.contains('live-mode') || document.title.includes('👁️')) return;
         
-        const wordsInit = (block.content || "").trim().split(/\s+/).filter(w => w.length > 0).length;
+        const initialModalContent = (block.content === 'Nuevo guión de radio...') ? '' : (block.content || '');
+        const wordsInit = initialModalContent.trim().split(/\s+/).filter(w => w.length > 0).length;
         const secInit = Math.max(2, Math.round((wordsInit / 130) * 60));
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -669,7 +672,7 @@ export class EscaletaUI {
                         <!-- Estado dinámico de voz -->
                         <div id="swalVoiceFeedback" style="display:none; margin-bottom:8px; padding:8px 12px; border-radius:6px; font-size:12px; align-items:center; gap:8px;"></div>
 
-                        <textarea id="swalContent" rows="11" placeholder="Escribe aquí el guión o pulsa 'Dictar por voz' para hablar en el idioma seleccionado..." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;line-height:1.6;font-family:inherit;resize:vertical;">${(block.content || '').replace(/</g, '&lt;')}</textarea>
+                        <textarea id="swalContent" rows="11" placeholder="Escribe aquí el guión o pulsa 'Dictar por voz' para hablar en el idioma seleccionado..." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;line-height:1.6;font-family:inherit;resize:vertical;">${initialModalContent.replace(/</g, '&lt;')}</textarea>
                         
                         <!-- Barra de herramientas para alumnos: puntuación rápida -->
                         <div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;">
