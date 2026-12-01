@@ -176,7 +176,7 @@ body.studio-body {
 
 .mixer-channel.master {
     background: #0f3460;
-    border: 1px solid #f06292;
+    border: 1px solid #00acc1;
 }
 
 .mixer-channel .ch-vol {
@@ -203,7 +203,7 @@ body.studio-body {
 }
 
 .mixer-channel.master .ch-name {
-    color: #f06292;
+    color: #00acc1;
     font-weight: bold;
 }
 

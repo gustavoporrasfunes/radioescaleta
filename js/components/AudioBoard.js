@@ -115,7 +115,7 @@ export class AudioBoard {
 
         const title = document.createElement('div');
         title.style.cssText = 'color:#eee;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;';
-        title.innerHTML = '<i class="fa-solid fa-sliders" style="color:#f06292;margin-right:6px;"></i>Mesa de mezcla';
+        title.innerHTML = '<i class="fa-solid fa-sliders" style="color:#f06292;margin-right:6px;"></i>Mesa de mezclas';
         mixer.appendChild(title);
 
         const channels = document.createElement('div');
@@ -123,9 +123,7 @@ export class AudioBoard {
 
         const channelDefs = [
             { key: 'sintonia', label: '🎙️ Sint.', color: '#f06292' },
-            { key: 'efectos',  label: '⚡ FX',   color: '#ff9800' },
             { key: 'musica',   label: '🎵 Mus.',  color: '#4caf50' },
-            { key: 'voz',      label: '📢 Voz',   color: '#00acc1' },
         ];
 
         channelDefs.forEach(def => {
@@ -136,22 +134,26 @@ export class AudioBoard {
                     // Update all playing players in this category
                     this.audioBlocks.filter(b => b.category === def.key && b.audioUrl).forEach(b => {
                         const p = this.players[b.audioUrl];
-                        if (p && !p.paused) p.volume = v * this._masterVol;
+                        if (p && !p.paused) {
+                            const factor = p._fadeFactor !== undefined ? p._fadeFactor : 1.0;
+                            p.volume = Math.max(0, Math.min(1.0, v * this._masterVol * factor));
+                        }
                     });
                 }
             );
             channels.appendChild(ch);
         });
 
-        // Master fader
-        const masterCh = this._makeChannel('MASTER', '#f06292',
+        // Master fader (azul)
+        const masterCh = this._makeChannel('MASTER', '#00acc1',
             () => this._masterVol,
             (v) => {
                 this._masterVol = v;
                 Object.entries(this.players).forEach(([url, p]) => {
                     const block = this.audioBlocks.find(b => b.audioUrl === url);
                     if (block && p && !p.paused) {
-                        p.volume = (this.channelVolumes[block.category] || 1.0) * v;
+                        const factor = p._fadeFactor !== undefined ? p._fadeFactor : 1.0;
+                        p.volume = Math.max(0, Math.min(1.0, (this.channelVolumes[block.category] || 1.0) * v * factor));
                     }
                 });
             },
@@ -274,10 +276,10 @@ export class AudioBoard {
         player.volume = Math.max(0, Math.min(1.0, catVol * this._masterVol * factor));
     }
 
-    _startFadeIn(player, block, durationMs = 1800) {
+    _startFadeIn(player, block, durationMs = 4000) {
         this._clearFade(player);
         const dur = (Number.isFinite(player.duration) && player.duration > 0)
-            ? Math.min(durationMs, Math.max(300, player.duration * 350))
+            ? Math.min(durationMs, Math.max(800, player.duration * 450))
             : durationMs;
         player._fadeFactor = 0.0;
         this._applyPlayerVolume(player, block);
@@ -289,7 +291,8 @@ export class AudioBoard {
                 return;
             }
             const progress = Math.min(1.0, (Date.now() - startTime) / dur);
-            player._fadeFactor = progress;
+            // Curva cuadrática perceptual: el volumen entra suavemente desde silencio real
+            player._fadeFactor = progress * progress;
             this._applyPlayerVolume(player, block);
             if (progress >= 1.0) {
                 this._clearFade(player);
@@ -298,11 +301,11 @@ export class AudioBoard {
         }, 30);
     }
 
-    _startFadeOutAndStop(player, block, btnElement, durationMs = 1800) {
+    _startFadeOutAndStop(player, block, btnElement, durationMs = 4000) {
         this._clearFade(player);
         player._isFadingOut = true;
         if (btnElement) btnElement.style.opacity = '0.72';
-        const dur = Math.max(250, durationMs);
+        const dur = Math.max(400, durationMs);
         const startFactor = player._fadeFactor !== undefined ? player._fadeFactor : 1.0;
         const startTime = Date.now();
         player._fadeInterval = setInterval(() => {
@@ -313,7 +316,8 @@ export class AudioBoard {
                 return;
             }
             const progress = Math.min(1.0, (Date.now() - startTime) / dur);
-            player._fadeFactor = Math.max(0.0, startFactor * (1.0 - progress));
+            // Curva cuadrática descendente para atenuación progresiva bien perceptible
+            player._fadeFactor = Math.max(0.0, startFactor * Math.pow(1.0 - progress, 2));
             this._applyPlayerVolume(player, block);
             if (progress >= 1.0) {
                 this._clearFade(player);
@@ -346,7 +350,7 @@ export class AudioBoard {
                 return;
             }
             if (block.fadeOut) {
-                this._startFadeOutAndStop(player, block, btnElement, 1800);
+                this._startFadeOutAndStop(player, block, btnElement, 4000);
                 return;
             }
             this._clearFade(player);
@@ -380,10 +384,10 @@ export class AudioBoard {
         player.currentTime = 0;
 
         player.ontimeupdate = () => {
-            if (!block.loop && block.fadeOut && !player._isFadingOut && !player.paused && Number.isFinite(player.duration) && player.duration > 2.5) {
+            if (!block.loop && block.fadeOut && !player._isFadingOut && !player.paused && Number.isFinite(player.duration) && player.duration > 4.5) {
                 const remaining = player.duration - player.currentTime;
-                if (remaining > 0.05 && remaining <= 1.8) {
-                    this._startFadeOutAndStop(player, block, btnElement, Math.max(300, remaining * 1000));
+                if (remaining > 0.05 && remaining <= 4.0) {
+                    this._startFadeOutAndStop(player, block, btnElement, Math.max(500, remaining * 1000));
                 }
             }
         };
@@ -391,7 +395,7 @@ export class AudioBoard {
         player.play().then(() => {
             this.setPlayingUI(btnElement, player);
             if (block.fadeIn) {
-                this._startFadeIn(player, block, 1800);
+                this._startFadeIn(player, block, 4000);
             }
         }).catch(e => {
             console.error("Error reproduciendo audio:", e);

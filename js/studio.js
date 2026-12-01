@@ -4,7 +4,7 @@ import { authService } from './services/authService.js?v=2';
 import { dbService } from './services/dbService.js?v=7';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { AudioBoard } from './components/AudioBoard.js?v=11';
+import { AudioBoard } from './components/AudioBoard.js?v=12';
 
 let currentProgram = new Program();
 let audioBoard = null;
@@ -308,7 +308,7 @@ function initAudioBoard() {
 }
 
 // ──────────────────────────────────────────────
-//  MESA DE MEZCLA (4 canales categoría)
+//  MESA DE MEZCLAS (Sintonías, Música y Master)
 // ──────────────────────────────────────────────
 const channelVolumes = { sintonia: 1.0, efectos: 1.0, musica: 1.0, voz: 1.0 };
 let masterVol = 1.0;
@@ -320,9 +320,7 @@ function initMixer() {
 
     const defs = [
         { key: 'sintonia', label: '🎙️ Sint.',  color: '#f06292', init: channelVolumes.sintonia },
-        { key: 'efectos',  label: '⚡ FX',      color: '#ff9800', init: channelVolumes.efectos },
         { key: 'musica',   label: '🎵 Mus.',    color: '#4caf50', init: channelVolumes.musica },
-        { key: 'voz',      label: '📢 Voz',     color: '#00acc1', init: channelVolumes.voz },
     ];
 
     defs.forEach(def => {
@@ -338,20 +336,12 @@ function initMixer() {
                     }
                 });
             }
-            if (def.key === 'efectos') {
-                Object.values(soundboardPlayers).forEach(p => {
-                    if (p && !p.paused) p.volume = v * masterVol;
-                });
-            }
-            if (def.key === 'voz' && window.currentMicGainNode) {
-                window.currentMicGainNode.gain.value = v * masterVol;
-            }
         });
         mixerChannels.appendChild(ch);
     });
 
-    // Master
-    const masterCh = makeChannelEl('MASTER', '#f06292', masterVol, (v) => {
+    // Master (azul)
+    const masterCh = makeChannelEl('MASTER', '#00acc1', masterVol, (v) => {
         masterVol = v;
         if (audioBoard) {
             Object.entries(audioBoard.players).forEach(([url, p]) => {
