@@ -115,19 +115,39 @@ export function downloadPDF(elementId, filename = "escaleta.pdf") {
         input.parentNode.replaceChild(span, input);
     });
 
-    // 3. Mejorar aspecto de los bloques para impresión conservando el borde lateral de color
+    // 3. Mejorar aspecto de los bloques para impresión conservando el borde lateral de color y fondo suave
     const blocks = clone.querySelectorAll('.escaleta-block');
     blocks.forEach(block => {
         let railColor = '#06b6d4';
-        if (block.classList.contains('response')) railColor = '#f59e0b';
-        else if (block.classList.contains('audio-sintonia')) railColor = '#f43f5e';
-        else if (block.classList.contains('audio-musica')) railColor = '#10b981';
-        else if (block.classList.contains('audio-efectos')) railColor = '#f59e0b';
+        let tintBg = 'rgba(6, 182, 212, 0.08)';
+        let borderColor = 'rgba(6, 182, 212, 0.28)';
+
+        if (block.classList.contains('response')) {
+            railColor = '#f59e0b';
+            tintBg = 'rgba(245, 158, 11, 0.09)';
+            borderColor = 'rgba(245, 158, 11, 0.30)';
+        } else if (block.classList.contains('audio-sintonia')) {
+            railColor = '#f43f5e';
+            tintBg = 'rgba(244, 63, 94, 0.08)';
+            borderColor = 'rgba(244, 63, 94, 0.28)';
+        } else if (block.classList.contains('audio-musica')) {
+            railColor = '#10b981';
+            tintBg = 'rgba(16, 185, 129, 0.08)';
+            borderColor = 'rgba(16, 185, 129, 0.28)';
+        } else if (block.classList.contains('audio-efectos')) {
+            railColor = '#f59e0b';
+            tintBg = 'rgba(245, 158, 11, 0.08)';
+            borderColor = 'rgba(245, 158, 11, 0.28)';
+        } else if (block.classList.contains('audio')) {
+            railColor = '#f43f5e';
+            tintBg = 'rgba(244, 63, 94, 0.08)';
+            borderColor = 'rgba(244, 63, 94, 0.28)';
+        }
 
         block.style.boxShadow = 'none';
-        block.style.border = '1px solid #cbd5e1';
+        block.style.border = `1px solid ${borderColor}`;
         block.style.borderLeft = `5px solid ${railColor}`;
-        block.style.backgroundColor = '#ffffff';
+        block.style.backgroundColor = tintBg;
         block.style.marginBottom = '14px';
         block.style.borderRadius = '8px';
         block.style.padding = '12px 16px';

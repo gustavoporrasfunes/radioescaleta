@@ -268,7 +268,7 @@ body:not(.live-mode) {
 }
 
 .escaleta-block input[type="text"] {
-  background: #f8fafc;
+  background: rgba(255, 255, 255, 0.72);
   border: 1px solid #cbd5e1;
   font-size: 15px;
   font-weight: 600;
@@ -278,30 +278,41 @@ body:not(.live-mode) {
 }
 
 .escaleta-block.text {
-  background-color: #ffffff;
+  background-color: rgba(6, 182, 212, 0.10);
+  border-color: rgba(6, 182, 212, 0.28);
   border-left: 5px solid #06b6d4;
 }
 
 .escaleta-block.response {
-  background-color: #fffdf5;
-  border-color: #fde68a;
+  background-color: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.30);
   border-left: 5px solid #f59e0b;
 }
 
+.escaleta-block.audio {
+  background-color: rgba(244, 63, 94, 0.09);
+  border-color: rgba(244, 63, 94, 0.25);
+  border-left: 5px solid #f43f5e;
+  color: #1e293b;
+}
+
 .escaleta-block.audio-sintonia {
-  background-color: #ffffff;
+  background-color: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.28);
   border-left: 5px solid #f43f5e;
   color: #1e293b;
 }
 
 .escaleta-block.audio-efectos {
-  background-color: #ffffff;
+  background-color: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.28);
   border-left: 5px solid #f59e0b;
   color: #1e293b;
 }
 
 .escaleta-block.audio-musica {
-  background-color: #ffffff;
+  background-color: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.28);
   border-left: 5px solid #10b981;
   color: #1e293b;
 }
@@ -313,8 +324,8 @@ body:not(.live-mode) {
   gap: 8px;
   margin-top: 2px;
   padding: 5px 8px;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px dashed rgba(100, 116, 139, 0.35);
   border-radius: 8px;
 }
 

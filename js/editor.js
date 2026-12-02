@@ -6,7 +6,7 @@ import { dbService } from './services/dbService.js?v=8';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
 import { EscaletaUI } from './components/EscaletaUI.js?v=15';
 import { GanttUI } from './components/GanttUI.js?v=10';
-import { downloadPDF } from './utils/pdfGenerator.js?v=3';
+import { downloadPDF } from './utils/pdfGenerator.js?v=4';
 
 let currentProgram = new Program();
 let escaletaUI = null;
