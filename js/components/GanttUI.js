@@ -169,7 +169,8 @@ export class GanttUI {
         const isAudio = (block.type === 'audio' || !!block.audioUrl || (block.category && block.category !== 'text'));
         
         const bar = document.createElement('div');
-        bar.className = `gantt-bar ${isAudio ? 'audio' : 'text'}`;
+        const blockTypeClass = isAudio ? 'audio' : (block.type === 'response' ? 'response' : 'text');
+        bar.className = `gantt-bar ${blockTypeClass}`;
         if (isAudio && block.category) bar.classList.add(`audio-${block.category}`);
         if (block.isFullProgram) bar.classList.add('full-program-bar');
 
@@ -178,9 +179,13 @@ export class GanttUI {
         const lane = (bData.lane !== undefined) ? bData.lane : 0;
         bar.style.top = `${35 + (lane * 50)}px`;
 
-        // Título del bloque (locutor si es texto)
+        // Título del bloque (locutor si es texto, entrevistado si es respuesta)
         let displayTitle = '';
-        if (!isAudio) {
+        if (block.type === 'response') {
+            const whoTag = block.interviewee ? `[${block.interviewee}] ` : '';
+            const cleanContent = (block.content || 'Esperar respuesta').replace(/\s+/g, ' ').trim();
+            displayTitle = '⏸️ Respuesta: ' + whoTag + cleanContent;
+        } else if (!isAudio) {
             const speakerTag = block.speaker ? `[${block.speaker}] ` : '';
             const cleanContent = (block.content || 'Guión de texto').replace(/\s+/g, ' ').trim();
             displayTitle = speakerTag + cleanContent;
@@ -299,7 +304,7 @@ export class GanttUI {
             html: `
                 <div style="text-align:left;display:flex;flex-direction:column;gap:12px;padding:5px 0;">
                     <div style="font-weight:600;font-size:14px;color:#1e293b;">
-                        ${block.type === 'text' ? (block.speaker ? `Locutor: <b>${block.speaker}</b>` : 'Bloque de texto') : block.title}
+                        ${block.type === 'text' ? (block.speaker ? `Locutor: <b>${block.speaker}</b>` : 'Bloque de texto') : (block.type === 'response' ? (block.interviewee ? `Respuesta de: <b>${block.interviewee}</b>` : 'Espacio para respuesta') : block.title)}
                     </div>
                     <div style="display:flex;gap:10px;">
                         <div style="flex:1;">

@@ -252,6 +252,18 @@ function renderEscaleta() {
                 window.openTextInAntena(block);
             });
             el.appendChild(preview);
+        } else if (block.type === 'response') {
+            const respBadge = document.createElement('span');
+            respBadge.className = 'block-response-badge';
+            respBadge.innerHTML = `<i class="fa-solid fa-pause"></i> Esperar respuesta${block.interviewee ? ': ' + block.interviewee : ''}`;
+            respBadge.style.cssText = 'font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:3px 10px;border-radius:10px;flex-shrink:0;';
+            el.appendChild(respBadge);
+
+            const respNote = document.createElement('div');
+            respNote.className = 'block-content-text';
+            respNote.innerText = block.content || 'Pausa para respuesta del entrevistado/a...';
+            respNote.style.color = block.content ? '#334155' : '#94a3b8';
+            el.appendChild(respNote);
         } else {
             const title = document.createElement('div');
             title.className = 'block-content-text';
@@ -313,6 +325,14 @@ function renderEscaleta() {
             el.appendChild(optionsWrap);
         }
 
+        // Mostrar observaciones si el bloque tiene alguna anotación
+        if (block.observations && block.observations.trim()) {
+            const obsDiv = document.createElement('div');
+            obsDiv.className = 'studio-block-observations';
+            obsDiv.innerHTML = `<i class="fa-solid fa-note-sticky"></i> <span><b>Obs.:</b> ${block.observations.trim().replace(/</g, '&lt;')}</span>`;
+            el.appendChild(obsDiv);
+        }
+
         container.appendChild(el);
     });
 }
@@ -357,8 +377,8 @@ function initMixer() {
     mixerChannels.innerHTML = '';
 
     const defs = [
-        { key: 'sintonia', label: '🎙️ Sint.',  color: '#f06292', init: channelVolumes.sintonia },
-        { key: 'musica',   label: '🎵 Mus.',    color: '#4caf50', init: channelVolumes.musica },
+        { key: 'sintonia', label: '🎙️ Sint.',  color: '#f43f5e', init: channelVolumes.sintonia },
+        { key: 'musica',   label: '🎵 Mus.',    color: '#10b981', init: channelVolumes.musica },
     ];
 
     defs.forEach(def => {
@@ -379,7 +399,7 @@ function initMixer() {
     });
 
     // Master (azul)
-    const masterCh = makeChannelEl('MASTER', '#00acc1', masterVol, (v) => {
+    const masterCh = makeChannelEl('MASTER', '#0284c7', masterVol, (v) => {
         masterVol = v;
         if (audioBoard) {
             Object.entries(audioBoard.players).forEach(([url, p]) => {
@@ -414,7 +434,7 @@ function makeChannelEl(label, color, initVol, onChange, isMaster = false) {
 
     const volLabel = document.createElement('div');
     volLabel.className = 'ch-vol';
-    volLabel.style.color = color;
+    volLabel.style.color = '#1e293b';
     volLabel.innerText = Math.round(initVol * 100) + '%';
 
     const fader = document.createElement('input');
@@ -462,7 +482,7 @@ function makeChannelEl(label, color, initVol, onChange, isMaster = false) {
         const b = document.createElement('button');
         b.title = title;
         b.innerText = icon;
-        b.style.cssText = `font-size:8px;padding:2px;border-radius:3px;border:none;cursor:pointer;background:#2a2a2a;color:${color};font-weight:bold;line-height:1;width:18px;text-align:center;`;
+        b.style.cssText = 'font-size:8.5px;padding:2px 3px;border-radius:4px;border:1px solid #cbd5e1;cursor:pointer;background:#ffffff;color:#475569;font-weight:700;line-height:1.1;width:22px;text-align:center;';
         b.addEventListener('click', () => fadeTo(pct));
         return b;
     };
@@ -475,7 +495,7 @@ function makeChannelEl(label, color, initVol, onChange, isMaster = false) {
 
     const name = document.createElement('div');
     name.className = 'ch-name';
-    name.style.color = isMaster ? color : '#aaa';
+    name.style.color = isMaster ? '#0284c7' : '#334155';
     name.innerText = label;
 
     // Wrapper to put fader and presets side by side

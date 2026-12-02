@@ -1,4 +1,4 @@
-import { TextBlock, AudioBlock } from "../models/Block.js";
+import { TextBlock, AudioBlock, ResponseBlock } from "../models/Block.js";
 import { formatTime, timeToSeconds, secondsToTime } from "../utils/timeUtils.js";
 
 export const DICTATION_LANGUAGES = [
@@ -91,13 +91,18 @@ export class EscaletaUI {
         if (type === 'text') {
             const initialText = data.content || "";
             const initialLang = data.lang || getSavedDictationLang();
-            block = new TextBlock(initialText, null, data.speaker || "", initialLang);
+            block = new TextBlock(initialText, null, data.speaker || "", initialLang, data.observations || "");
             block.startTime = startTime;
 
             // Calcular duración estimada basada en 130 palabras por minuto
             const words = initialText.trim().split(/\s+/).filter(w => w.length > 0).length;
             const estSec = Math.max(3, Math.round((words / 130) * 60));
             block.endTime = data.endTime || secondsToTime(timeToSeconds(startTime) + estSec);
+        } else if (type === 'response') {
+            block = new ResponseBlock(data.interviewee || "", data.content || "", null, data.observations || "");
+            block.startTime = startTime;
+            const dur = data.duration ? Math.round(data.duration) : 15;
+            block.endTime = data.endTime || secondsToTime(timeToSeconds(startTime) + dur);
         } else if (type === 'audio') {
             const isFull = !!data.isFullProgram;
             const defaultFadeIn = data.fadeIn !== undefined ? !!data.fadeIn : true;
@@ -112,7 +117,8 @@ export class EscaletaUI {
                 isFull,
                 !!data.loop,
                 defaultFadeIn,
-                defaultFadeOut
+                defaultFadeOut,
+                data.observations || ""
             );
             if (data.isBackground !== undefined) {
                 block.isBackground = !!data.isBackground;
@@ -414,6 +420,42 @@ export class EscaletaUI {
                 contentContainer.appendChild(textPreview);
                 contentContainer.appendChild(helper);
 
+            } else if (block.type === 'response') {
+                // === BLOQUE ESPACIO PARA RESPUESTA ===
+                const respRow = document.createElement('div');
+                respRow.className = 'response-header-row';
+                respRow.style.cssText = 'display:flex; align-items:center; gap:8px; flex-wrap:wrap;';
+
+                const respBadge = document.createElement('span');
+                respBadge.style.cssText = 'font-size:11px; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fde68a; padding:3px 10px; border-radius:12px; display:inline-flex; align-items:center; gap:5px; flex-shrink:0;';
+                respBadge.innerHTML = '<i class="fa-solid fa-pause"></i> ESPACIO PARA RESPUESTA — Esperar al entrevistado/a';
+                respRow.appendChild(respBadge);
+
+                const intervieweeInput = document.createElement('input');
+                intervieweeInput.type = 'text';
+                intervieweeInput.className = 'response-interviewee-input';
+                intervieweeInput.placeholder = 'Entrevistado/a (opcional)...';
+                intervieweeInput.value = block.interviewee || '';
+                intervieweeInput.style.cssText = 'padding:4px 8px; font-size:12px; border:1px solid #cbd5e1; border-radius:6px; width:210px; font-weight:500; background:#ffffff; outline:none;';
+                intervieweeInput.addEventListener('input', (e) => {
+                    block.interviewee = e.target.value;
+                    this.notifyUpdate();
+                });
+                respRow.appendChild(intervieweeInput);
+                contentContainer.appendChild(respRow);
+
+                const respNoteInput = document.createElement('input');
+                respNoteInput.type = 'text';
+                respNoteInput.className = 'response-content-input block-content';
+                respNoteInput.placeholder = 'Pausa para escuchar la respuesta del entrevistado/a (ej. respuesta sobre el proyecto)...';
+                respNoteInput.value = block.content || '';
+                respNoteInput.style.cssText = 'padding:7px 10px; font-size:13px; border:1px solid #e2e8f0; border-radius:6px; font-weight:500; width:100%; box-sizing:border-box; background:#ffffff; color:#1e293b;';
+                respNoteInput.addEventListener('input', (e) => {
+                    block.content = e.target.value;
+                    this.notifyUpdate();
+                });
+                contentContainer.appendChild(respNoteInput);
+
             } else {
                 // === BLOQUE DE AUDIO ===
                 let prefix = "";
@@ -544,6 +586,34 @@ export class EscaletaUI {
 
                 contentContainer.appendChild(audioOptionsRow);
             }
+
+            // === OBSERVACIONES (COMÚN PARA BLOQUES DE TEXTO, AUDIO Y RESPUESTA) ===
+            const obsRow = document.createElement('div');
+            obsRow.className = 'block-observations-row';
+
+            const obsLabel = document.createElement('span');
+            obsLabel.className = 'obs-label';
+            obsLabel.innerHTML = '<i class="fa-solid fa-note-sticky"></i> Observaciones:';
+
+            const obsInput = document.createElement('textarea');
+            obsInput.className = 'block-observations-input';
+            obsInput.rows = 1;
+            obsInput.placeholder = 'Cosas a tener en cuenta para que no se olviden (opcional)...';
+            obsInput.value = block.observations || '';
+            const autoResizeObs = () => {
+                obsInput.style.height = 'auto';
+                obsInput.style.height = Math.max(28, obsInput.scrollHeight) + 'px';
+            };
+            obsInput.addEventListener('input', (e) => {
+                block.observations = e.target.value;
+                autoResizeObs();
+                this.notifyUpdate();
+            });
+            requestAnimationFrame(autoResizeObs);
+
+            obsRow.appendChild(obsLabel);
+            obsRow.appendChild(obsInput);
+            contentContainer.appendChild(obsRow);
 
             // === BOTONES DE ACCIÓN (TTS, PRE-ESCUCHA, BORRAR) ===
             const actions = document.createElement('div');
@@ -711,6 +781,12 @@ export class EscaletaUI {
                         <div id="swalCounter" style="font-size:13px;color:#475569;">
                             <b>${wordsInit} palabras</b> — Tiempo estimado: <b style="color:#0284c7;">${secondsToTime(secInit)}</b> (a 130 palabras/min)
                         </div>
+                    </div>
+                    <div>
+                        <label style="font-size:13px;font-weight:600;color:#334155;display:block;margin-bottom:4px;">
+                            <i class="fa-solid fa-note-sticky" style="color:#64748b;"></i> Observaciones (opcional):
+                        </label>
+                        <input type="text" id="swalObservations" value="${(block.observations || '').replace(/"/g, '&quot;')}" placeholder="Cosas a tener en cuenta (si queda vacío se omite en el PDF)..." style="width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
                     </div>
                     <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#475569; margin-top:2px;">
                         <input type="checkbox" class="re-switch-input" id="swalSyncDuration" checked>
@@ -944,11 +1020,13 @@ export class EscaletaUI {
                 const newSpeaker = document.getElementById('swalSpeaker').value.trim();
                 const newContent = document.getElementById('swalContent').value;
                 const newLang = document.getElementById('swalDictateLang').value || 'es-ES';
+                const newObsEl = document.getElementById('swalObservations');
                 const syncDur = document.getElementById('swalSyncDuration').checked;
 
                 block.speaker = newSpeaker;
                 block.content = newContent;
                 block.lang = newLang;
+                if (newObsEl) block.observations = newObsEl.value;
                 try { localStorage.setItem(DICTATION_LANG_STORAGE_KEY, newLang); } catch (_) {}
 
                 const words = newContent.trim().split(/\s+/).filter(w => w.length > 0).length;

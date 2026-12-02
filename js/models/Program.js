@@ -1,5 +1,5 @@
 // js/models/Program.js
-import { TextBlock, AudioBlock } from "./Block.js";
+import { TextBlock, AudioBlock, ResponseBlock } from "./Block.js";
 
 export const DEFAULT_SOUNDBOARD = [
     { id: 'sb_1', key: 'Q', name: 'Aplausos', url: './assets/sounds/efectos/Aplausos1.mp3', color: '#e53935', icon: 'fa-hands-clapping' },
@@ -71,7 +71,9 @@ export class Program {
         p.blocks = (data.blocks || []).map(bData => {
             let block;
             if (bData.type === 'text') {
-                block = new TextBlock(bData.content, bData.id, bData.speaker || "", bData.lang || "es-ES");
+                block = new TextBlock(bData.content, bData.id, bData.speaker || "", bData.lang || "es-ES", bData.observations || "");
+            } else if (bData.type === 'response') {
+                block = new ResponseBlock(bData.interviewee || "", bData.content || "", bData.id, bData.observations || "");
             } else if (bData.type === 'audio') {
                 block = new AudioBlock(
                     bData.category, 
@@ -83,12 +85,14 @@ export class Program {
                     !!bData.isFullProgram,
                     !!bData.loop,
                     bData.fadeIn !== undefined ? !!bData.fadeIn : false,
-                    bData.fadeOut !== undefined ? !!bData.fadeOut : false
+                    bData.fadeOut !== undefined ? !!bData.fadeOut : false,
+                    bData.observations || ""
                 );
             }
             if (block) {
                 block.startTime = bData.startTime || "00:00";
                 block.endTime = bData.endTime || bData.duration || "00:00";
+                block.observations = bData.observations || "";
                 if (block.type === 'audio') {
                     block.isBackground = !!bData.isBackground;
                     block.isFullProgram = !!bData.isFullProgram;

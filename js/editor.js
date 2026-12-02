@@ -4,9 +4,9 @@ import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=8';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { EscaletaUI } from './components/EscaletaUI.js?v=14';
-import { GanttUI } from './components/GanttUI.js?v=9';
-import { downloadPDF } from './utils/pdfGenerator.js?v=2';
+import { EscaletaUI } from './components/EscaletaUI.js?v=15';
+import { GanttUI } from './components/GanttUI.js?v=10';
+import { downloadPDF } from './utils/pdfGenerator.js?v=3';
 
 let currentProgram = new Program();
 let escaletaUI = null;
@@ -265,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.insertBefore(banner, document.body.firstChild);
 
         // Ocultar botones de edición en modo solo lectura
-        const editBtns = ['btnSave', 'btnAddText', 'btnAddAudio', 'btnUploadDrive', 'btnShare', 'btnOpenStudio'];
+        const editBtns = ['btnSave', 'btnAddText', 'btnAddAudio', 'btnAddResponse', 'btnUploadDrive', 'btnShare', 'btnOpenStudio'];
         editBtns.forEach(id => {
             const el = document.getElementById(id);
             if (el) el.style.display = 'none';
@@ -289,14 +289,14 @@ document.addEventListener('DOMContentLoaded', () => {
     
     btnViewList.addEventListener('click', () => {
         document.body.classList.remove('gantt-active');
-        btnViewList.style.background = 'var(--primary-color)';
-        btnViewGantt.style.background = '#9e9e9e';
+        btnViewList.classList.add('active');
+        btnViewGantt.classList.remove('active');
     });
     
     btnViewGantt.addEventListener('click', () => {
         document.body.classList.add('gantt-active');
-        btnViewGantt.style.background = 'var(--primary-color)';
-        btnViewList.style.background = '#9e9e9e';
+        btnViewGantt.classList.add('active');
+        btnViewList.classList.remove('active');
         ganttUI.render(currentProgram);
     });
 
@@ -500,6 +500,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btnAddText').addEventListener('click', () => {
         escaletaUI.addBlock('text');
+    });
+
+    document.getElementById('btnAddResponse')?.addEventListener('click', () => {
+        escaletaUI.addBlock('response');
     });
 
     // === ABRIR ESTUDIO EN DIRECTO ===
