@@ -324,12 +324,12 @@ export class GanttUI {
                                 <span class="re-switch-label">🔁 Reproducción en bucle</span>
                             </label>
                             <div style="display:flex; gap:18px; margin-top:2px; flex-wrap:wrap;">
-                                <label class="re-switch compact" style="--switch-color:#10a37f; --switch-text-color:#0f8668;">
+                                <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                     <input type="checkbox" class="re-switch-input" id="ganttFadeIn" ${block.fadeIn ? 'checked' : ''}>
                                     <span class="re-switch-slider"></span>
                                     <span class="re-switch-label">📈 Fade In</span>
                                 </label>
-                                <label class="re-switch compact" style="--switch-color:#10a37f; --switch-text-color:#0f8668;">
+                                <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                     <input type="checkbox" class="re-switch-input" id="ganttFadeOut" ${block.fadeOut ? 'checked' : ''}>
                                     <span class="re-switch-slider"></span>
                                     <span class="re-switch-label">📉 Fade Out</span>

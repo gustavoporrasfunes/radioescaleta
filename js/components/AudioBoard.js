@@ -105,8 +105,8 @@ export class AudioBoard {
         if (!flagsDiv) return;
         flagsDiv.innerHTML = '';
         if (block.loop) flagsDiv.innerHTML += '<span title="Reproducción en bucle" style="background:#e0f2fe;color:#0284c7;padding:1px 5px;border-radius:6px;font-weight:700;">🔁</span>';
-        if (block.fadeIn) flagsDiv.innerHTML += '<span title="Fade In activo" style="background:#ecfdf5;color:#0f8668;padding:1px 5px;border-radius:6px;font-weight:700;">📈In</span>';
-        if (block.fadeOut) flagsDiv.innerHTML += '<span title="Fade Out activo" style="background:#ecfdf5;color:#0f8668;padding:1px 5px;border-radius:6px;font-weight:700;">📉Out</span>';
+        if (block.fadeIn) flagsDiv.innerHTML += '<span title="Fade In activo" style="background:#e0f2fe;color:#0284c7;padding:1px 5px;border-radius:6px;font-weight:700;">📈In</span>';
+        if (block.fadeOut) flagsDiv.innerHTML += '<span title="Fade Out activo" style="background:#e0f2fe;color:#0284c7;padding:1px 5px;border-radius:6px;font-weight:700;">📉Out</span>';
     }
 
     updateBlockBadges(block) {

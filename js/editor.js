@@ -4,8 +4,8 @@ import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=8';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { EscaletaUI } from './components/EscaletaUI.js?v=12';
-import { GanttUI } from './components/GanttUI.js?v=7';
+import { EscaletaUI } from './components/EscaletaUI.js?v=13';
+import { GanttUI } from './components/GanttUI.js?v=8';
 import { downloadPDF } from './utils/pdfGenerator.js?v=2';
 
 let currentProgram = new Program();
@@ -645,12 +645,12 @@ document.addEventListener('DOMContentLoaded', () => {
                                         <span class="re-switch-slider"></span>
                                         <span class="re-switch-label">🔁 Reproducir en bucle</span>
                                     </label>
-                                    <label class="re-switch compact" style="--switch-color:#10a37f; --switch-text-color:#0f8668;">
+                                    <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                         <input type="checkbox" class="re-switch-input" id="swalOptFadeIn" checked>
                                         <span class="re-switch-slider"></span>
                                         <span class="re-switch-label">📈 Fade In</span>
                                     </label>
-                                    <label class="re-switch compact" style="--switch-color:#10a37f; --switch-text-color:#0f8668;">
+                                    <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                         <input type="checkbox" class="re-switch-input" id="swalOptFadeOut" checked>
                                         <span class="re-switch-slider"></span>
                                         <span class="re-switch-label">📉 Fade Out</span>

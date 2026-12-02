@@ -522,11 +522,11 @@ header {
 }
 
 .re-switch:hover .re-switch-slider {
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
 }
 
 .re-switch-input:checked + .re-switch-slider {
-    background-color: var(--switch-color, #10a37f);
+    background-color: var(--switch-color, #0284c7);
 }
 
 .re-switch-input:checked + .re-switch-slider::after {
@@ -540,7 +540,7 @@ header {
 }
 
 .re-switch-input:checked ~ .re-switch-label {
-    color: var(--switch-text-color, #0f8668);
+    color: var(--switch-text-color, #475569);
     font-weight: 700;
 }
 

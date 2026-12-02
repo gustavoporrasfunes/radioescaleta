@@ -519,8 +519,8 @@ export class EscaletaUI {
                     checked: !!block.fadeIn,
                     text: '📈 Fade In',
                     title: 'Activar entrada suave de volumen al empezar el audio',
-                    color: '#10a37f',
-                    textColor: '#0f8668',
+                    color: '#0284c7',
+                    textColor: '#475569',
                     onChange: (e) => {
                         block.fadeIn = e.target.checked;
                         this.notifyUpdate();
@@ -533,8 +533,8 @@ export class EscaletaUI {
                     checked: !!block.fadeOut,
                     text: '📉 Fade Out',
                     title: 'Activar salida suave de volumen al parar o terminar el audio',
-                    color: '#10a37f',
-                    textColor: '#0f8668',
+                    color: '#0284c7',
+                    textColor: '#475569',
                     onChange: (e) => {
                         block.fadeOut = e.target.checked;
                         this.notifyUpdate();

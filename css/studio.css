@@ -588,15 +588,15 @@ body.studio-body {
 }
 
 .studio-opt-toggle.active {
-    background: #ecfdf5;
-    border-color: #6ee7b7;
-    color: #0f8668;
+    background: #f0f9ff;
+    border-color: #7dd3fc;
+    color: #475569;
     font-weight: 700;
-    box-shadow: 0 1px 3px rgba(16, 163, 127, 0.14);
+    box-shadow: 0 1px 3px rgba(2, 132, 199, 0.14);
 }
 
 .studio-opt-toggle.active .studio-opt-pill {
-    background: #10a37f;
+    background: #0284c7;
 }
 
 .studio-opt-toggle.active .studio-opt-pill::after {
@@ -604,6 +604,6 @@ body.studio-body {
 }
 
 .studio-opt-toggle.active:hover {
-    background: #d1fae5;
-    border-color: #34d399;
+    background: #e0f2fe;
+    border-color: #38bdf8;
 }
