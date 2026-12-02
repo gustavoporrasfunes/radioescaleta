@@ -313,12 +313,12 @@ export class GanttUI {
                     </div>
                     ${isAudio ? `
                         <div style="display:flex; flex-direction:column; gap:10px; margin-top:4px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
-                            <label class="re-switch" style="--switch-color:#0d9488; --switch-text-color:#0f766e;">
+                            <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                 <input type="checkbox" class="re-switch-input" id="ganttFullProg" ${block.isFullProgram ? 'checked' : ''}>
                                 <span class="re-switch-slider"></span>
                                 <span class="re-switch-label">🎵 Música para "Todo el programa"</span>
                             </label>
-                            <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#0369a1;">
+                            <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                 <input type="checkbox" class="re-switch-input" id="ganttLoop" ${block.loop ? 'checked' : ''}>
                                 <span class="re-switch-slider"></span>
                                 <span class="re-switch-label">🔁 Reproducción en bucle</span>

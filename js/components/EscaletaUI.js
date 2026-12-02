@@ -472,8 +472,8 @@ export class EscaletaUI {
                 const bgSwitch = makeSwitch({
                     checked: !!block.isBackground || block.category === 'musica' || !!block.isFullProgram,
                     text: 'Música / Fondo',
-                    color: '#475569',
-                    textColor: '#1e293b',
+                    color: '#0284c7',
+                    textColor: '#475569',
                     onChange: (e) => {
                         block.isBackground = e.target.checked;
                         this.notifyUpdate();
@@ -485,8 +485,8 @@ export class EscaletaUI {
                 const fullProgSwitch = makeSwitch({
                     checked: !!block.isFullProgram,
                     text: '🎵 Todo el programa',
-                    color: '#0d9488',
-                    textColor: '#0f766e',
+                    color: '#0284c7',
+                    textColor: '#475569',
                     onChange: (e) => {
                         block.isFullProgram = e.target.checked;
                         if (block.isFullProgram) {
@@ -506,7 +506,7 @@ export class EscaletaUI {
                     text: '🔁 Bucle',
                     title: 'Si termina el audio antes del fin del programa o bloque, vuelve a empezar desde el principio',
                     color: '#0284c7',
-                    textColor: '#0369a1',
+                    textColor: '#475569',
                     onChange: (e) => {
                         block.loop = e.target.checked;
                         this.notifyUpdate();
@@ -712,10 +712,10 @@ export class EscaletaUI {
                             <b>${wordsInit} palabras</b> — Tiempo estimado: <b style="color:#0284c7;">${secondsToTime(secInit)}</b> (a 130 palabras/min)
                         </div>
                     </div>
-                    <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#0369a1; margin-top:2px;">
+                    <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#475569; margin-top:2px;">
                         <input type="checkbox" class="re-switch-input" id="swalSyncDuration" checked>
                         <span class="re-switch-slider"></span>
-                        <span class="re-switch-label" style="font-weight:500; color:#334155;"><b>Ajustar automáticamente</b> el tiempo fin del bloque según la lectura estimada</span>
+                        <span class="re-switch-label"><b>Ajustar automáticamente</b> el tiempo fin del bloque según la lectura estimada</span>
                     </label>
                 </div>
             `,

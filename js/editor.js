@@ -4,8 +4,8 @@ import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=8';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { EscaletaUI } from './components/EscaletaUI.js?v=13';
-import { GanttUI } from './components/GanttUI.js?v=8';
+import { EscaletaUI } from './components/EscaletaUI.js?v=14';
+import { GanttUI } from './components/GanttUI.js?v=9';
 import { downloadPDF } from './utils/pdfGenerator.js?v=2';
 
 let currentProgram = new Program();
@@ -640,7 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;">
                                 <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:10px;">Opciones de reproducción en la escaleta:</div>
                                 <div style="display:flex;flex-wrap:wrap;gap:12px 18px;">
-                                    <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#0369a1;">
+                                    <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#475569;">
                                         <input type="checkbox" class="re-switch-input" id="swalOptLoop">
                                         <span class="re-switch-slider"></span>
                                         <span class="re-switch-label">🔁 Reproducir en bucle</span>
@@ -657,13 +657,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                     </label>
                                 </div>
                             </div>
-                            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px 14px;">
-                                <label class="re-switch" style="--switch-color:#16a34a; --switch-text-color:#166534; align-items:flex-start;">
+                            <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:12px 14px;">
+                                <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#475569; align-items:flex-start;">
                                     <input type="checkbox" class="re-switch-input" id="swalAssignPreloaded" ${wantsPreloaded ? 'checked' : ''}>
                                     <span class="re-switch-slider" style="margin-top:2px;"></span>
-                                    <div class="re-switch-label" style="color:#166534;">
+                                    <div class="re-switch-label" style="color:#475569;">
                                         <span>⭐ Asignar al paquete de Sintonías Precargadas</span>
-                                        <div style="font-size:11px;font-weight:normal;color:#15803d;margin-top:3px;line-height:1.4;">
+                                        <div style="font-size:11px;font-weight:normal;color:#64748b;margin-top:3px;line-height:1.4;">
                                             Guardar en la biblioteca compartida para reutilizar en cualquier programa nuevo desde el botón "Sintonías precargadas".
                                         </div>
                                     </div>
