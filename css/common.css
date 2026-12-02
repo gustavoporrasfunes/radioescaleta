@@ -90,19 +90,40 @@ header {
 .logo {
   order: 1;
   margin-right: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+header:has(.title-wrapper) .logo {
+  margin-right: 0;
 }
 .title-wrapper {
   order: 2;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 16px;
+  margin-right: 16px;
+  padding-left: 16px;
+  border-left: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+.title-wrapper #programTitle {
+  width: 100%;
+  max-width: 420px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .header-controls {
   order: 3;
   margin-right: 15px;
+  flex-shrink: 0;
 }
 .profile-dropdown {
   order: 4;
+  flex-shrink: 0;
 }
 
 
@@ -391,8 +412,17 @@ header {
         left: 0 !important;
         transform: none !important;
         order: 4;
+        flex: 0 0 100%;
         width: 100%;
-        margin-top: 15px;
+        margin: 12px 0 0 0;
+        padding-left: 0;
+        border-left: none;
+        justify-content: center;
+        text-align: center;
+    }
+    .title-wrapper #programTitle {
+        text-align: center;
+        max-width: 100%;
     }
 
     .header-controls {
