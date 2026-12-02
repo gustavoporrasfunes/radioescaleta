@@ -4,7 +4,7 @@ import { authService } from './services/authService.js?v=2';
 import { dbService } from './services/dbService.js?v=7';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { AudioBoard } from './components/AudioBoard.js?v=12';
+import { AudioBoard } from './components/AudioBoard.js?v=13';
 
 let currentProgram = new Program();
 let audioBoard = null;
@@ -265,14 +265,52 @@ function renderEscaleta() {
             ico.style.fontSize = '1.2em';
             el.insertBefore(ico, title);
 
-            if (block.loop || block.fadeIn || block.fadeOut) {
-                const badges = document.createElement('span');
-                badges.style.cssText = 'font-size:11px; color:#64748b; display:inline-flex; gap:5px; margin-left:auto; flex-shrink:0;';
-                if (block.loop) badges.innerHTML += '<span style="background:#e0f2fe;color:#0284c7;padding:2px 6px;border-radius:8px;font-weight:700;">🔁 Bucle</span>';
-                if (block.fadeIn) badges.innerHTML += '<span style="background:#ede9fe;color:#6d28d9;padding:2px 6px;border-radius:8px;font-weight:700;">📈 Fade In</span>';
-                if (block.fadeOut) badges.innerHTML += '<span style="background:#ede9fe;color:#6d28d9;padding:2px 6px;border-radius:8px;font-weight:700;">📉 Fade Out</span>';
-                el.appendChild(badges);
-            }
+            // Botones interactivos para activar/desactivar Bucle, Fade In y Fade Out en directo
+            const optionsWrap = document.createElement('div');
+            optionsWrap.className = 'studio-audio-options';
+
+            const optionDefs = [
+                { key: 'loop', label: '🔁 Bucle', title: 'Activar o desactivar reproducción en bucle' },
+                { key: 'fadeIn', label: '📈 Fade In', title: 'Activar o desactivar entrada suave (Fade In)' },
+                { key: 'fadeOut', label: '📉 Fade Out', title: 'Activar o desactivar salida suave (Fade Out)' }
+            ];
+
+            optionDefs.forEach(opt => {
+                const btnOpt = document.createElement('button');
+                btnOpt.type = 'button';
+                btnOpt.className = 'studio-opt-toggle' + (block[opt.key] ? ' active' : '');
+                btnOpt.title = opt.title;
+                btnOpt.setAttribute('aria-pressed', block[opt.key] ? 'true' : 'false');
+                btnOpt.innerHTML = `<span class="studio-opt-pill"></span><span>${opt.label}</span>`;
+
+                btnOpt.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    block[opt.key] = !block[opt.key];
+                    btnOpt.classList.toggle('active', !!block[opt.key]);
+                    btnOpt.setAttribute('aria-pressed', block[opt.key] ? 'true' : 'false');
+
+                    if (audioBoard) {
+                        if (opt.key === 'loop' && block.audioUrl && audioBoard.players[block.audioUrl]) {
+                            audioBoard.players[block.audioUrl].loop = !!block.loop;
+                        }
+                        audioBoard.updateBlockBadges(block);
+                    }
+
+                    // Guardar el cambio en caché local y en Firestore en segundo plano
+                    if (currentProgram && currentProgram.id) {
+                        try {
+                            const serialized = currentProgram.toFirestore();
+                            sessionStorage.setItem(`prog_${currentProgram.id}`, JSON.stringify(serialized));
+                            localStorage.setItem(`prog_${currentProgram.id}`, JSON.stringify(serialized));
+                            dbService.saveProgram(serialized).catch(() => {});
+                        } catch (_) {}
+                    }
+                });
+
+                optionsWrap.appendChild(btnOpt);
+            });
+
+            el.appendChild(optionsWrap);
         }
 
         container.appendChild(el);

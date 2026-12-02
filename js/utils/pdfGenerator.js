@@ -31,9 +31,20 @@ export function downloadPDF(elementId, filename = "escaleta.pdf") {
         }
     });
 
-    // 2. Convertir inputs restantes en spans para el PDF
+    // 2. Convertir inputs restantes en spans para el PDF (limpiando interruptores)
     const inputs = clone.querySelectorAll('input');
     inputs.forEach(input => {
+        if (input.type === 'checkbox') {
+            const switchLabel = input.closest('.re-switch');
+            if (switchLabel && !input.checked) {
+                switchLabel.remove();
+            } else {
+                const slider = switchLabel ? switchLabel.querySelector('.re-switch-slider') : null;
+                if (slider) slider.remove();
+                input.remove();
+            }
+            return;
+        }
         const span = document.createElement('span');
         span.innerText = input.value;
         

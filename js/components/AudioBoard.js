@@ -89,19 +89,39 @@ export class AudioBoard {
             btnWrapper.appendChild(btn);
             btnWrapper.appendChild(titleLabel);
 
-            if (block.loop || block.fadeIn || block.fadeOut) {
-                const flagsDiv = document.createElement('div');
-                flagsDiv.style.cssText = 'font-size:10px; color:#64748b; display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin-top:2px;';
-                if (block.loop) flagsDiv.innerHTML += '<span title="Reproducción en bucle" style="background:#e0f2fe;color:#0284c7;padding:1px 5px;border-radius:6px;font-weight:700;">🔁</span>';
-                if (block.fadeIn) flagsDiv.innerHTML += '<span title="Fade In activo" style="background:#ede9fe;color:#6d28d9;padding:1px 5px;border-radius:6px;font-weight:700;">📈In</span>';
-                if (block.fadeOut) flagsDiv.innerHTML += '<span title="Fade Out activo" style="background:#ede9fe;color:#6d28d9;padding:1px 5px;border-radius:6px;font-weight:700;">📉Out</span>';
-                btnWrapper.appendChild(flagsDiv);
-            }
+            const flagsDiv = document.createElement('div');
+            flagsDiv.id = 'badges-audio-' + block.id;
+            flagsDiv.style.cssText = 'font-size:10px; color:#64748b; display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin-top:2px;';
+            btnWrapper.appendChild(flagsDiv);
+            this._renderFlagsInto(flagsDiv, block);
 
             wrapperDiv.appendChild(btnWrapper);
         });
 
         this.container.appendChild(wrapperDiv);
+    }
+
+    _renderFlagsInto(flagsDiv, block) {
+        if (!flagsDiv) return;
+        flagsDiv.innerHTML = '';
+        if (block.loop) flagsDiv.innerHTML += '<span title="Reproducción en bucle" style="background:#e0f2fe;color:#0284c7;padding:1px 5px;border-radius:6px;font-weight:700;">🔁</span>';
+        if (block.fadeIn) flagsDiv.innerHTML += '<span title="Fade In activo" style="background:#ecfdf5;color:#0f8668;padding:1px 5px;border-radius:6px;font-weight:700;">📈In</span>';
+        if (block.fadeOut) flagsDiv.innerHTML += '<span title="Fade Out activo" style="background:#ecfdf5;color:#0f8668;padding:1px 5px;border-radius:6px;font-weight:700;">📉Out</span>';
+    }
+
+    updateBlockBadges(block) {
+        if (!block) return;
+        const btn = document.getElementById('btn-audio-' + block.id);
+        if (btn) {
+            const featureTags = [
+                block.loop ? 'Bucle 🔁' : '',
+                block.fadeIn ? 'Fade In 📈' : '',
+                block.fadeOut ? 'Fade Out 📉' : ''
+            ].filter(Boolean);
+            btn.title = block.title + (featureTags.length ? ` (${featureTags.join(', ')})` : '');
+        }
+        const flagsDiv = document.getElementById('badges-audio-' + block.id);
+        this._renderFlagsInto(flagsDiv, block);
     }
 
     renderMixer() {

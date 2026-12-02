@@ -473,3 +473,94 @@ header {
         align-items: center;
     }
 }
+
+/* === INTERRUPTORES MODERNOS (TOGGLE SWITCHES) === */
+.re-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+    transition: color 0.2s ease;
+    position: relative;
+}
+
+.re-switch-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.re-switch-slider {
+    position: relative;
+    display: inline-block;
+    width: 38px;
+    height: 22px;
+    background-color: #cbd5e1;
+    border-radius: 999px;
+    transition: background-color 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s ease;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.re-switch-slider::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.re-switch:hover .re-switch-slider {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.re-switch-input:checked + .re-switch-slider {
+    background-color: var(--switch-color, #10a37f);
+}
+
+.re-switch-input:checked + .re-switch-slider::after {
+    transform: translateX(16px);
+}
+
+.re-switch-label {
+    color: #64748b;
+    transition: color 0.2s ease;
+    line-height: 1.2;
+}
+
+.re-switch-input:checked ~ .re-switch-label {
+    color: var(--switch-text-color, #0f8668);
+    font-weight: 700;
+}
+
+.re-switch.compact .re-switch-slider {
+    width: 34px;
+    height: 20px;
+}
+
+.re-switch.compact .re-switch-slider::after {
+    width: 14px;
+    height: 14px;
+    top: 3px;
+    left: 3px;
+}
+
+.re-switch.compact .re-switch-input:checked + .re-switch-slider::after {
+    transform: translateX(14px);
+}
+
+.re-switch.compact {
+    font-size: 12px;
+    gap: 6px;
+}

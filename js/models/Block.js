@@ -18,7 +18,7 @@ export class TextBlock extends Block {
 }
 
 export class AudioBlock extends Block {
-    constructor(category, title = "", audioUrl = "", keyboardKey = "", id = null, maxDuration = 0, isFullProgram = false, loop = false, fadeIn = false, fadeOut = false) {
+    constructor(category, title = "", audioUrl = "", keyboardKey = "", id = null, maxDuration = 0, isFullProgram = false, loop = false, fadeIn = true, fadeOut = true) {
         super('audio', id);
         this.category = category; // 'sintonia', 'efecto', 'musica'
         this.title = title;

@@ -4,8 +4,8 @@ import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=8';
 import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { EscaletaUI } from './components/EscaletaUI.js?v=11';
-import { GanttUI } from './components/GanttUI.js?v=6';
+import { EscaletaUI } from './components/EscaletaUI.js?v=12';
+import { GanttUI } from './components/GanttUI.js?v=7';
 import { downloadPDF } from './utils/pdfGenerator.js?v=2';
 
 let currentProgram = new Program();
@@ -637,27 +637,31 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="musica">🎵 Música de fondo</option>
                                 </select>
                             </div>
-                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">
-                                <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:8px;">Opciones de reproducción en la escaleta (opcional):</div>
-                                <div style="display:flex;flex-wrap:wrap;gap:10px 16px;">
-                                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#0284c7;font-weight:600;">
-                                        <input type="checkbox" id="swalOptLoop" style="width:16px;height:16px;accent-color:#0284c7;">
-                                        <span>🔁 Reproducir en bucle</span>
+                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;">
+                                <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:10px;">Opciones de reproducción en la escaleta:</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:12px 18px;">
+                                    <label class="re-switch compact" style="--switch-color:#0284c7; --switch-text-color:#0369a1;">
+                                        <input type="checkbox" class="re-switch-input" id="swalOptLoop">
+                                        <span class="re-switch-slider"></span>
+                                        <span class="re-switch-label">🔁 Reproducir en bucle</span>
                                     </label>
-                                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#6d28d9;font-weight:600;">
-                                        <input type="checkbox" id="swalOptFadeIn" style="width:16px;height:16px;accent-color:#6d28d9;">
-                                        <span>📈 Fade In</span>
+                                    <label class="re-switch compact" style="--switch-color:#10a37f; --switch-text-color:#0f8668;">
+                                        <input type="checkbox" class="re-switch-input" id="swalOptFadeIn" checked>
+                                        <span class="re-switch-slider"></span>
+                                        <span class="re-switch-label">📈 Fade In</span>
                                     </label>
-                                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#6d28d9;font-weight:600;">
-                                        <input type="checkbox" id="swalOptFadeOut" style="width:16px;height:16px;accent-color:#6d28d9;">
-                                        <span>📉 Fade Out</span>
+                                    <label class="re-switch compact" style="--switch-color:#10a37f; --switch-text-color:#0f8668;">
+                                        <input type="checkbox" class="re-switch-input" id="swalOptFadeOut" checked>
+                                        <span class="re-switch-slider"></span>
+                                        <span class="re-switch-label">📉 Fade Out</span>
                                     </label>
                                 </div>
                             </div>
-                            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:8px;padding:12px;">
-                                <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13px;color:#166534;font-weight:600;">
-                                    <input type="checkbox" id="swalAssignPreloaded" style="width:18px;height:18px;accent-color:#16a34a;margin-top:2px;" ${wantsPreloaded ? 'checked' : ''}>
-                                    <div>
+                            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px 14px;">
+                                <label class="re-switch" style="--switch-color:#16a34a; --switch-text-color:#166534; align-items:flex-start;">
+                                    <input type="checkbox" class="re-switch-input" id="swalAssignPreloaded" ${wantsPreloaded ? 'checked' : ''}>
+                                    <span class="re-switch-slider" style="margin-top:2px;"></span>
+                                    <div class="re-switch-label" style="color:#166534;">
                                         <span>⭐ Asignar al paquete de Sintonías Precargadas</span>
                                         <div style="font-size:11px;font-weight:normal;color:#15803d;margin-top:3px;line-height:1.4;">
                                             Guardar en la biblioteca compartida para reutilizar en cualquier programa nuevo desde el botón "Sintonías precargadas".
@@ -1010,13 +1014,13 @@ function openLibraryModal(category = null, onSelect = null) {
         };
     }
 
-    // Resetear checkboxes opcionales al abrir modal para dejar cortes limpios por defecto
+    // Bucle desactivado por defecto; Fade In y Fade Out activados por defecto (desactivables manualmente)
     const optLoop = document.getElementById('modalOptLoop');
     const optFadeIn = document.getElementById('modalOptFadeIn');
     const optFadeOut = document.getElementById('modalOptFadeOut');
     if (optLoop) optLoop.checked = false;
-    if (optFadeIn) optFadeIn.checked = false;
-    if (optFadeOut) optFadeOut.checked = false;
+    if (optFadeIn) optFadeIn.checked = true;
+    if (optFadeOut) optFadeOut.checked = true;
 
     // Refrescar la librería de sonidos en segundo plano para asegurar que siempre esté actualizada
     loadSharedLibrary();
@@ -1504,8 +1508,8 @@ window.addAudioWithTimeCalculation = function(title, rawUrl, category, options =
                     endTime: module.secondsToTime(endSec),
                     maxDuration: durSec,
                     loop: !!options.loop,
-                    fadeIn: !!options.fadeIn,
-                    fadeOut: !!options.fadeOut
+                    fadeIn: options.fadeIn !== undefined ? !!options.fadeIn : true,
+                    fadeOut: options.fadeOut !== undefined ? !!options.fadeOut : true
                 });
 
                 resolve();

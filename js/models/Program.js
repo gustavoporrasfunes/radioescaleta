@@ -82,8 +82,8 @@ export class Program {
                     bData.maxDuration || 0,
                     !!bData.isFullProgram,
                     !!bData.loop,
-                    !!bData.fadeIn,
-                    !!bData.fadeOut
+                    bData.fadeIn !== undefined ? !!bData.fadeIn : false,
+                    bData.fadeOut !== undefined ? !!bData.fadeOut : false
                 );
             }
             if (block) {
@@ -93,8 +93,8 @@ export class Program {
                     block.isBackground = !!bData.isBackground;
                     block.isFullProgram = !!bData.isFullProgram;
                     block.loop = !!bData.loop;
-                    block.fadeIn = !!bData.fadeIn;
-                    block.fadeOut = !!bData.fadeOut;
+                    block.fadeIn = bData.fadeIn !== undefined ? !!bData.fadeIn : false;
+                    block.fadeOut = bData.fadeOut !== undefined ? !!bData.fadeOut : false;
                 } else if (block.type === 'text') {
                     block.lang = bData.lang || 'es-ES';
                     if (bData.voiceURI) block.voiceURI = bData.voiceURI;

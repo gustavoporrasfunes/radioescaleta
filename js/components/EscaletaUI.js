@@ -100,6 +100,8 @@ export class EscaletaUI {
             block.endTime = data.endTime || secondsToTime(timeToSeconds(startTime) + estSec);
         } else if (type === 'audio') {
             const isFull = !!data.isFullProgram;
+            const defaultFadeIn = data.fadeIn !== undefined ? !!data.fadeIn : true;
+            const defaultFadeOut = data.fadeOut !== undefined ? !!data.fadeOut : true;
             block = new AudioBlock(
                 data.category || 'sintonia', 
                 data.title || "Audio", 
@@ -109,8 +111,8 @@ export class EscaletaUI {
                 data.maxDuration || 0,
                 isFull,
                 !!data.loop,
-                !!data.fadeIn,
-                !!data.fadeOut
+                defaultFadeIn,
+                defaultFadeOut
             );
             if (data.isBackground !== undefined) {
                 block.isBackground = !!data.isBackground;
@@ -436,88 +438,109 @@ export class EscaletaUI {
                 });
                 contentContainer.appendChild(input);
 
-                // Opciones de fondo, "Todo el programa", bucle y fades
+                // Opciones de fondo, "Todo el programa", bucle y fades con interruptores modernos
                 const audioOptionsRow = document.createElement('div');
-                audioOptionsRow.style.cssText = 'display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; font-size:12px; color:#475569;';
+                audioOptionsRow.style.cssText = 'display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; margin-top:2px;';
 
-                // Checkbox: Suena de fondo
-                const bgLabel = document.createElement('label');
-                bgLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer;';
-                const bgCheck = document.createElement('input');
-                bgCheck.type = 'checkbox';
-                bgCheck.checked = !!block.isBackground || block.category === 'musica' || !!block.isFullProgram;
-                bgCheck.addEventListener('change', (e) => {
-                    block.isBackground = e.target.checked;
-                    this.notifyUpdate();
-                });
-                bgLabel.appendChild(bgCheck);
-                bgLabel.appendChild(document.createTextNode('Música / Fondo'));
-                audioOptionsRow.appendChild(bgLabel);
+                const makeSwitch = ({ checked, text, title = '', color = '#10a37f', textColor = '#0f8668', onChange }) => {
+                    const lbl = document.createElement('label');
+                    lbl.className = 're-switch compact';
+                    lbl.style.setProperty('--switch-color', color);
+                    lbl.style.setProperty('--switch-text-color', textColor);
+                    if (title) lbl.title = title;
 
-                // Checkbox: "Todo el programa"
-                const fullProgLabel = document.createElement('label');
-                fullProgLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#0f766e; font-weight:600;';
-                const fullProgCheck = document.createElement('input');
-                fullProgCheck.type = 'checkbox';
-                fullProgCheck.checked = !!block.isFullProgram;
-                fullProgCheck.addEventListener('change', (e) => {
-                    block.isFullProgram = e.target.checked;
-                    if (block.isFullProgram) {
-                        block.isBackground = true;
-                        bgCheck.checked = true;
+                    const inputEl = document.createElement('input');
+                    inputEl.type = 'checkbox';
+                    inputEl.className = 're-switch-input';
+                    inputEl.checked = !!checked;
+                    inputEl.addEventListener('change', onChange);
+
+                    const slider = document.createElement('span');
+                    slider.className = 're-switch-slider';
+
+                    const spanText = document.createElement('span');
+                    spanText.className = 're-switch-label';
+                    spanText.textContent = text;
+
+                    lbl.appendChild(inputEl);
+                    lbl.appendChild(slider);
+                    lbl.appendChild(spanText);
+                    return { lbl, inputEl };
+                };
+
+                // Interruptor: Suena de fondo
+                const bgSwitch = makeSwitch({
+                    checked: !!block.isBackground || block.category === 'musica' || !!block.isFullProgram,
+                    text: 'Música / Fondo',
+                    color: '#475569',
+                    textColor: '#1e293b',
+                    onChange: (e) => {
+                        block.isBackground = e.target.checked;
+                        this.notifyUpdate();
                     }
-                    this.syncFullProgramDurations();
-                    this.render();
-                    this.notifyUpdate();
                 });
-                fullProgLabel.appendChild(fullProgCheck);
-                fullProgLabel.appendChild(document.createTextNode('🎵 Todo el programa'));
-                audioOptionsRow.appendChild(fullProgLabel);
+                audioOptionsRow.appendChild(bgSwitch.lbl);
 
-                // Checkbox: Bucle (Loop)
-                const loopLabel = document.createElement('label');
-                loopLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#0284c7; font-weight:600;';
-                loopLabel.title = 'Si termina el audio antes del fin del programa o bloque, vuelve a empezar desde el principio';
-                const loopCheck = document.createElement('input');
-                loopCheck.type = 'checkbox';
-                loopCheck.checked = !!block.loop;
-                loopCheck.addEventListener('change', (e) => {
-                    block.loop = e.target.checked;
-                    this.notifyUpdate();
+                // Interruptor: "Todo el programa"
+                const fullProgSwitch = makeSwitch({
+                    checked: !!block.isFullProgram,
+                    text: '🎵 Todo el programa',
+                    color: '#0d9488',
+                    textColor: '#0f766e',
+                    onChange: (e) => {
+                        block.isFullProgram = e.target.checked;
+                        if (block.isFullProgram) {
+                            block.isBackground = true;
+                            bgSwitch.inputEl.checked = true;
+                        }
+                        this.syncFullProgramDurations();
+                        this.render();
+                        this.notifyUpdate();
+                    }
                 });
-                loopLabel.appendChild(loopCheck);
-                loopLabel.appendChild(document.createTextNode('🔁 Bucle'));
-                audioOptionsRow.appendChild(loopLabel);
+                audioOptionsRow.appendChild(fullProgSwitch.lbl);
 
-                // Checkbox: Fade In
-                const fadeInLabel = document.createElement('label');
-                fadeInLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#6d28d9; font-weight:500;';
-                fadeInLabel.title = 'Activar entrada suave de volumen al empezar el audio';
-                const fadeInCheck = document.createElement('input');
-                fadeInCheck.type = 'checkbox';
-                fadeInCheck.checked = !!block.fadeIn;
-                fadeInCheck.addEventListener('change', (e) => {
-                    block.fadeIn = e.target.checked;
-                    this.notifyUpdate();
+                // Interruptor: Bucle (Loop)
+                const loopSwitch = makeSwitch({
+                    checked: !!block.loop,
+                    text: '🔁 Bucle',
+                    title: 'Si termina el audio antes del fin del programa o bloque, vuelve a empezar desde el principio',
+                    color: '#0284c7',
+                    textColor: '#0369a1',
+                    onChange: (e) => {
+                        block.loop = e.target.checked;
+                        this.notifyUpdate();
+                    }
                 });
-                fadeInLabel.appendChild(fadeInCheck);
-                fadeInLabel.appendChild(document.createTextNode('📈 Fade In'));
-                audioOptionsRow.appendChild(fadeInLabel);
+                audioOptionsRow.appendChild(loopSwitch.lbl);
 
-                // Checkbox: Fade Out
-                const fadeOutLabel = document.createElement('label');
-                fadeOutLabel.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; color:#6d28d9; font-weight:500;';
-                fadeOutLabel.title = 'Activar salida suave de volumen al parar o terminar el audio';
-                const fadeOutCheck = document.createElement('input');
-                fadeOutCheck.type = 'checkbox';
-                fadeOutCheck.checked = !!block.fadeOut;
-                fadeOutCheck.addEventListener('change', (e) => {
-                    block.fadeOut = e.target.checked;
-                    this.notifyUpdate();
+                // Interruptor: Fade In
+                const fadeInSwitch = makeSwitch({
+                    checked: !!block.fadeIn,
+                    text: '📈 Fade In',
+                    title: 'Activar entrada suave de volumen al empezar el audio',
+                    color: '#10a37f',
+                    textColor: '#0f8668',
+                    onChange: (e) => {
+                        block.fadeIn = e.target.checked;
+                        this.notifyUpdate();
+                    }
                 });
-                fadeOutLabel.appendChild(fadeOutCheck);
-                fadeOutLabel.appendChild(document.createTextNode('📉 Fade Out'));
-                audioOptionsRow.appendChild(fadeOutLabel);
+                audioOptionsRow.appendChild(fadeInSwitch.lbl);
+
+                // Interruptor: Fade Out
+                const fadeOutSwitch = makeSwitch({
+                    checked: !!block.fadeOut,
+                    text: '📉 Fade Out',
+                    title: 'Activar salida suave de volumen al parar o terminar el audio',
+                    color: '#10a37f',
+                    textColor: '#0f8668',
+                    onChange: (e) => {
+                        block.fadeOut = e.target.checked;
+                        this.notifyUpdate();
+                    }
+                });
+                audioOptionsRow.appendChild(fadeOutSwitch.lbl);
 
                 contentContainer.appendChild(audioOptionsRow);
             }
@@ -689,9 +712,10 @@ export class EscaletaUI {
                             <b>${wordsInit} palabras</b> — Tiempo estimado: <b style="color:#0284c7;">${secondsToTime(secInit)}</b> (a 130 palabras/min)
                         </div>
                     </div>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#334155;cursor:pointer;margin-top:2px;">
-                        <input type="checkbox" id="swalSyncDuration" checked style="width:16px;height:16px;cursor:pointer;">
-                        <span><b>Ajustar automáticamente</b> el tiempo fin del bloque según la lectura estimada</span>
+                    <label class="re-switch" style="--switch-color:#0284c7; --switch-text-color:#0369a1; margin-top:2px;">
+                        <input type="checkbox" class="re-switch-input" id="swalSyncDuration" checked>
+                        <span class="re-switch-slider"></span>
+                        <span class="re-switch-label" style="font-weight:500; color:#334155;"><b>Ajustar automáticamente</b> el tiempo fin del bloque según la lectura estimada</span>
                     </label>
                 </div>
             `,
