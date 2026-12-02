@@ -298,7 +298,7 @@ body:not(.live-mode) {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 5px;
+  padding: 6px 6px 10px 4px;
   scrollbar-width: thin;
   scrollbar-color: #bdbdbd transparent;
 }
@@ -344,6 +344,10 @@ body:not(.live-mode) {
   transform: translateY(-2px);
   box-shadow: 0 4px 10px rgba(107, 33, 168, 0.18);
   background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+}
+
+.add-block-btn:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .add-block-btn.audio {
