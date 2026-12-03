@@ -1,5 +1,5 @@
 import { authService } from './services/authService.js?v=3';
-import { dbService } from './services/dbService.js?v=8';
+import { dbService } from './services/dbService.js?v=9';
 
 document.addEventListener('DOMContentLoaded', () => {
     const btnLogin = document.getElementById('btnLogin');

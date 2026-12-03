@@ -1,7 +1,16 @@
 // js/admin.js
 import { authService } from './services/authService.js?v=2';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { dbService } from './services/dbService.js?v=7';
+import { dbService } from './services/dbService.js?v=9';
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     const userName = document.getElementById('userName');
@@ -139,12 +148,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const item = document.createElement('div');
         item.className = 'user-item';
 
+        const safeName = escapeHtml(d.displayName || '');
+        const safeEmail = escapeHtml(d.email || '');
+        const safeCentro = escapeHtml(d.centro || '');
+
         item.innerHTML = `
             <div class="user-header">
                 <div class="user-avatar" style="background:${avatarColor};">${avatarLetter}</div>
                 <div class="user-main">
-                    <div class="name">${d.displayName || '(Sin nombre)'}</div>
-                    <div class="email">${d.email} ${d.centro ? '· <b>' + d.centro + '</b>' : '<span style="color:#ff9800;">· Sin centro</span>'}</div>
+                    <div class="name">${safeName || '(Sin nombre)'}</div>
+                    <div class="email">${safeEmail} ${safeCentro ? '· <b>' + safeCentro + '</b>' : '<span style="color:#ff9800;">· Sin centro</span>'}</div>
                 </div>
                 <div class="user-stats">
                     <span class="stat-pill" title="Programas del docente"><i class="fa-solid fa-file-audio" style="color:#f06292;"></i> ${progCount}</span>
@@ -154,8 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <span class="role-badge" style="background:${roleBg};">${roleLabel}</span>
                 <div class="user-actions">
-                    ${isDocente ? `<button class="btn-icon btn-promote" title="Hacer Superadmin" style="background:#e8f5e9; color:#2e7d32;" data-docid="${d.docId}" data-email="${d.email}"><i class="fa-solid fa-arrow-up-right-dots"></i></button>` : ''}
-                    ${isSuperadmin ? `<button class="btn-icon btn-demote" title="Quitar Superadmin (Hacer Docente)" style="background:#fff3e0; color:#ef6c00;" data-docid="${d.docId}" data-email="${d.email}"><i class="fa-solid fa-arrow-down"></i></button>` : ''}
+                    <button class="btn-icon btn-edit-docente" title="Editar nombre y centro" style="background:#e0f7fa; color:#00838f;" data-docid="${d.docId}">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    ${isDocente ? `<button class="btn-icon btn-promote" title="Hacer Superadmin" style="background:#e8f5e9; color:#2e7d32;" data-docid="${d.docId}" data-email="${safeEmail}"><i class="fa-solid fa-arrow-up-right-dots"></i></button>` : ''}
+                    ${isSuperadmin ? `<button class="btn-icon btn-demote" title="Quitar Superadmin (Hacer Docente)" style="background:#fff3e0; color:#ef6c00;" data-docid="${d.docId}" data-email="${safeEmail}"><i class="fa-solid fa-arrow-down"></i></button>` : ''}
                     <button class="btn-icon" title="Eliminar" style="background:#fce4ec; color:#f06292;" data-delete="${d.docId}">
                         <i class="fa-solid fa-trash"></i>
                     </button>
@@ -163,10 +179,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 <i class="fa-solid fa-chevron-down chevron"></i>
             </div>
             <div class="user-expand">
+                <!-- Editor de nombre -->
+                <div class="centro-edit">
+                    <i class="fa-solid fa-user-pen" style="color:#f06292;"></i>
+                    <input type="text" class="nombre-input" placeholder="Nombre completo del docente..." value="${safeName}" />
+                    <button class="btn btn-secondary btn-save-nombre" data-docid="${d.docId}" style="padding: 6px 14px; font-size:13px;">
+                        <i class="fa-solid fa-floppy-disk"></i> Guardar nombre
+                    </button>
+                </div>
+
                 <!-- Editor de centro -->
                 <div class="centro-edit">
                     <i class="fa-solid fa-school" style="color:#00acc1;"></i>
-                    <input type="text" class="centro-input" placeholder="Asignar centro educativo..." value="${d.centro || ''}" />
+                    <input type="text" class="centro-input" placeholder="Asignar centro educativo..." value="${safeCentro}" />
                     <button class="btn btn-secondary btn-save-centro" data-docid="${d.docId}" style="padding: 6px 14px; font-size:13px;">
                         <i class="fa-solid fa-floppy-disk"></i> Guardar centro
                     </button>
@@ -174,12 +199,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 <!-- Lista de alumnos -->
                 ${misAlumnos.length > 0 ? `
-                    <div class="alumnos-title"><i class="fa-solid fa-users"></i> Alumnos en ${d.centro || 'este centro'} (${misAlumnos.length})</div>
+                    <div class="alumnos-title"><i class="fa-solid fa-users"></i> Alumnos en ${safeCentro || 'este centro'} (${misAlumnos.length})</div>
                     ${misAlumnos.map(a => `
                         <div class="alumno-row">
                             <i class="fa-solid fa-user-graduate" style="color:#00acc1;"></i>
-                            <span class="al-name">${a.displayName || a.email}</span>
-                            <span class="al-class">${a.clase || ''}</span>
+                            <span class="al-name">${escapeHtml(a.displayName || a.email)}</span>
+                            <span class="al-class">${escapeHtml(a.clase || '')}</span>
                             <span class="stat-pill"><i class="fa-solid fa-file-audio" style="color:#f06292;"></i> ${alumnoProgCounts[a.docId] || 0} prog.</span>
                             ${!a.uid ? '<span class="pending-badge">Pendiente</span>' : ''}
                             <button class="btn-icon" title="Eliminar alumno" style="background:#fce4ec; color:#f06292;" data-delete="${a.docId}">
@@ -187,7 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             </button>
                         </div>
                     `).join('')}
-                ` : `<p style="font-size:13px; color:#aaa; margin:0;">${d.centro ? 'No tiene alumnos en este centro.' : 'Asigna un centro para poder ver sus alumnos.'}</p>`}
+                ` : `<p style="font-size:13px; color:#aaa; margin:0;">${safeCentro ? 'No tiene alumnos en este centro.' : 'Asigna un centro para poder ver sus alumnos.'}</p>`}
             </div>
         `;
 
@@ -201,16 +226,93 @@ document.addEventListener('DOMContentLoaded', () => {
             chevron.classList.toggle('open');
         });
 
+        // Edición rápida con modal (Nombre y Centro)
+        item.querySelector('.btn-edit-docente').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const docId = e.currentTarget.dataset.docid;
+            const { value: formValues } = await Swal.fire({
+                title: 'Editar docente',
+                html: `
+                    <div style="text-align:left; display:flex; flex-direction:column; gap:10px;">
+                        <label style="font-size:12px; font-weight:bold; color:#555;">Nombre completo:</label>
+                        <input id="swalEditNombre" type="text" class="swal2-input" value="${safeName}" placeholder="Nombre y apellidos" style="margin:0; width:100%; box-sizing:border-box;">
+                        <label style="font-size:12px; font-weight:bold; color:#555; margin-top:4px;">Centro educativo:</label>
+                        <input id="swalEditCentro" type="text" class="swal2-input" value="${safeCentro}" placeholder="Nombre del centro" style="margin:0; width:100%; box-sizing:border-box;">
+                    </div>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Guardar cambios',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#00acc1',
+                preConfirm: () => {
+                    const nombre = document.getElementById('swalEditNombre').value.trim();
+                    const centro = document.getElementById('swalEditCentro').value.trim();
+                    if (!nombre) {
+                        Swal.showValidationMessage('Introduce un nombre válido');
+                        return false;
+                    }
+                    return { nombre, centro };
+                }
+            });
+            if (!formValues) return;
+
+            try {
+                await dbService.updateUserField(docId, {
+                    displayName: formValues.nombre,
+                    nameEditedByAdmin: true,
+                    centro: formValues.centro
+                });
+                Swal.fire({toast:true, position:'bottom', icon:'success', title:'Datos del docente actualizados', showConfirmButton:false, timer:2500});
+                loadAll();
+            } catch (err) {
+                Swal.fire('Error', err.message || 'No se pudo actualizar el docente.', 'error');
+            }
+        });
+
+        // Guardar nombre (inline en el panel desplegable)
+        item.querySelector('.btn-save-nombre').addEventListener('click', async (e) => {
+            const docId = e.currentTarget.dataset.docid;
+            const newNombre = item.querySelector('.nombre-input').value.trim();
+            if (!newNombre) {
+                Swal.fire('Nombre vacío', 'Introduce un nombre válido para el docente.', 'warning');
+                return;
+            }
+            const btn = e.currentTarget;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            btn.disabled = true;
+            try {
+                await dbService.updateUserField(docId, {
+                    displayName: newNombre,
+                    nameEditedByAdmin: true
+                });
+                Swal.fire({toast:true, position:'bottom', icon:'success', title:'Nombre actualizado', showConfirmButton:false, timer:2500});
+                loadAll();
+            } catch (err) {
+                Swal.fire('Error', err.message || 'No se pudo actualizar el nombre.', 'error');
+                btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar nombre';
+                btn.disabled = false;
+            }
+        });
+
         // Guardar centro
         item.querySelector('.btn-save-centro').addEventListener('click', async (e) => {
             const docId  = e.currentTarget.dataset.docid;
             const newCentro = item.querySelector('.centro-input').value.trim();
             const btn = e.currentTarget;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-            await dbService.updateUserField(docId, { centro: newCentro, role: 'docente' });
-            Swal.fire({toast:true, position:'bottom', icon:'success', title:'Centro actualizado', showConfirmButton:false, timer:2500});
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar centro';
-            loadAll();
+            btn.disabled = true;
+            try {
+                const fields = { centro: newCentro };
+                if (!d.role) fields.role = 'docente';
+                await dbService.updateUserField(docId, fields);
+                Swal.fire({toast:true, position:'bottom', icon:'success', title:'Centro actualizado', showConfirmButton:false, timer:2500});
+                loadAll();
+            } catch (err) {
+                Swal.fire('Error', err.message || 'No se pudo actualizar el centro.', 'error');
+                btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar centro';
+                btn.disabled = false;
+            }
         });
 
         // Promover a superadmin

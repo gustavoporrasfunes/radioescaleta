@@ -53,10 +53,13 @@ class DbService {
         const userDoc = snap.docs[0];
         const existingData = userDoc.data();
         const oldUid = existingData.uid;
+        const resolvedDisplayName = existingData.nameEditedByAdmin
+            ? (existingData.displayName || user.displayName)
+            : (user.displayName || existingData.displayName);
 
         await updateDoc(doc(db, "users", userDoc.id), {
             uid: user.uid,
-            displayName: user.displayName || existingData.displayName,
+            displayName: resolvedDisplayName,
             email: cleanEmail // Normalizar email
         });
 
@@ -74,7 +77,7 @@ class DbService {
             }
         }
 
-        return { ...existingData, uid: user.uid, docId: userDoc.id };
+        return { ...existingData, displayName: resolvedDisplayName, uid: user.uid, docId: userDoc.id };
     }
 
     async getUserProfile(uid) {
