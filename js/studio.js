@@ -412,7 +412,8 @@ function initMixer() {
         }
         Object.values(soundboardPlayers).forEach(p => {
             if (p && !p.paused) {
-                p.volume = (channelVolumes.efectos || 1.0) * v;
+                const factor = p._fadeFactor !== undefined ? p._fadeFactor : 1.0;
+                p.volume = Math.max(0, Math.min(1.0, (channelVolumes.efectos || 1.0) * v * factor));
             }
         });
         if (window.currentMicGainNode) {
@@ -574,6 +575,59 @@ function initSoundboard() {
     });
 }
 
+function clearSoundboardFade(player) {
+    if (!player) return;
+    if (player._fadeInterval) {
+        clearInterval(player._fadeInterval);
+        player._fadeInterval = null;
+    }
+    player._isFadingOut = false;
+}
+
+function applySoundboardVolume(player) {
+    if (!player) return;
+    const fxVol = (channelVolumes.efectos !== undefined ? channelVolumes.efectos : 1.0) * masterVol;
+    const factor = player._fadeFactor !== undefined ? player._fadeFactor : 1.0;
+    player.volume = Math.max(0, Math.min(1.0, fxVol * factor));
+}
+
+function stopSoundboardPadImmediate(player, btn) {
+    if (!player) return;
+    clearSoundboardFade(player);
+    player.pause();
+    player.currentTime = 0;
+    player._fadeFactor = 1.0;
+    if (btn) btn.classList.remove('playing', 'fading-out');
+}
+
+function fadeOutSoundboardPad(player, btn, durationMs = 900) {
+    if (!player) return;
+    clearSoundboardFade(player);
+    player._isFadingOut = true;
+    if (btn) btn.classList.add('fading-out');
+
+    const remainingMs = Number.isFinite(player.duration) && player.duration > 0
+        ? Math.max(120, (player.duration - player.currentTime) * 1000)
+        : durationMs;
+    const dur = Math.max(120, Math.min(durationMs, remainingMs));
+    const startFactor = player._fadeFactor !== undefined ? player._fadeFactor : 1.0;
+    const startTime = Date.now();
+
+    player._fadeInterval = setInterval(() => {
+        if (player.paused) {
+            stopSoundboardPadImmediate(player, btn);
+            return;
+        }
+        const progress = Math.min(1.0, (Date.now() - startTime) / dur);
+        // Curva cuadrática suave para evitar cortes bruscos
+        player._fadeFactor = Math.max(0.0, startFactor * Math.pow(1.0 - progress, 2));
+        applySoundboardVolume(player);
+        if (progress >= 1.0) {
+            stopSoundboardPadImmediate(player, btn);
+        }
+    }, 25);
+}
+
 function triggerSoundboardPad(pad, index, btn) {
     if (!pad || !pad.url) {
         console.warn('Pad sin audio asignado');
@@ -585,11 +639,13 @@ function triggerSoundboardPad(pad, index, btn) {
 
     let player = soundboardPlayers[playerKey];
 
-    // TOGGLE: Si el sonido ya está sonando, detenerlo
+    // TOGGLE: Si el sonido ya está sonando, detenerlo con un ligero fade out (2º toque corta en seco)
     if (player && !player.paused) {
-        player.pause();
-        player.currentTime = 0;
-        btn.classList.remove('playing');
+        if (player._isFadingOut) {
+            stopSoundboardPadImmediate(player, btn);
+            return;
+        }
+        fadeOutSoundboardPad(player, btn, 900);
         return;
     }
 
@@ -609,22 +665,39 @@ function triggerSoundboardPad(pad, index, btn) {
         player.src = soundUrl;
     }
 
-    const fxVol = (channelVolumes.efectos !== undefined ? channelVolumes.efectos : 1.0) * masterVol;
-    player.volume = Math.max(0, Math.min(1.0, fxVol));
+    clearSoundboardFade(player);
+    player._fadeFactor = 1.0;
+    applySoundboardVolume(player);
     player.currentTime = 0;
 
+    btn.classList.remove('fading-out');
     btn.classList.add('playing');
 
+    player.ontimeupdate = () => {
+        if (!player._isFadingOut && !player.paused && Number.isFinite(player.duration) && player.duration > 2.5) {
+            const remaining = player.duration - player.currentTime;
+            if (remaining > 0.05 && remaining <= 1.0) {
+                fadeOutSoundboardPad(player, btn, Math.max(250, remaining * 1000));
+            }
+        }
+    };
+
     player.onended = () => {
-        btn.classList.remove('playing');
+        clearSoundboardFade(player);
+        player._fadeFactor = 1.0;
+        btn.classList.remove('playing', 'fading-out');
     };
     player.onerror = () => {
-        btn.classList.remove('playing');
+        clearSoundboardFade(player);
+        player._fadeFactor = 1.0;
+        btn.classList.remove('playing', 'fading-out');
     };
 
     player.play().catch(err => {
         console.warn('Error al reproducir audio de botonera:', err);
-        btn.classList.remove('playing');
+        clearSoundboardFade(player);
+        player._fadeFactor = 1.0;
+        btn.classList.remove('playing', 'fading-out');
     });
 }
 

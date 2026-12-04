@@ -291,6 +291,13 @@ body.studio-body {
     box-shadow: 0 0 12px var(--pad-color, #0284c7), 0 0 18px rgba(2, 132, 199, 0.35);
 }
 
+.studio-soundboard-pad.fading-out {
+    animation: none;
+    opacity: 0.72;
+    filter: saturate(0.85);
+    transition: opacity 0.85s ease-out;
+}
+
 @keyframes studioPadPulse {
     from {
         box-shadow: 0 0 8px var(--pad-color, #0284c7);
