@@ -1,5 +1,5 @@
 // js/models/Program.js
-import { TextBlock, AudioBlock, ResponseBlock } from "./Block.js";
+import { TextBlock, AudioBlock, ResponseBlock } from "./Block.js?v=2";
 
 export const DEFAULT_SOUNDBOARD = [
     { id: 'sb_1', key: 'Q', name: 'Aplausos', url: './assets/sounds/efectos/Aplausos1.mp3', color: '#e53935', icon: 'fa-hands-clapping' },

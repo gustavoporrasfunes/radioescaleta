@@ -3,8 +3,8 @@ import { authService } from './services/authService.js?v=3';
 import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=10';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=3';
-import { EscaletaUI } from './components/EscaletaUI.js?v=18';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=4';
+import { EscaletaUI } from './components/EscaletaUI.js?v=19';
 import { GanttUI } from './components/GanttUI.js?v=11';
 import { downloadPDF } from './utils/pdfGenerator.js?v=5';
 
@@ -626,6 +626,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         currentUser = user;
         currentUserDisplayName = user.displayName || '';
+        escaletaUI.currentAuthor = {
+            uid: user.uid,
+            name: currentUserDisplayName || user.email || 'Usuario'
+        };
 
         // Cargar inmediatamente la librería compartida ya con el token de auth
         loadSharedLibrary();

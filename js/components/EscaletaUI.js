@@ -1,4 +1,4 @@
-import { TextBlock, AudioBlock, ResponseBlock } from "../models/Block.js";
+import { TextBlock, AudioBlock, ResponseBlock } from "../models/Block.js?v=2";
 import { formatTime, timeToSeconds, secondsToTime } from "../utils/timeUtils.js";
 
 export const DICTATION_LANGUAGES = [
@@ -87,7 +87,7 @@ export class EscaletaUI {
             action: resolvedAction,
             updatedAt: new Date().toISOString()
         };
-        if (this.container && this.isCollaborativeProgram()) {
+        if (this.container) {
             const el = this.container.querySelector(`.escaleta-block[data-id="${block.id}"]`);
             if (el) {
                 this._syncAuthorStrip(el, block);
@@ -98,17 +98,27 @@ export class EscaletaUI {
     _syncAuthorStrip(el, block) {
         if (!el || !block) return;
         const existing = el.querySelector('.block-author-strip');
-        if (!this.isCollaborativeProgram() || !block.editedBy?.name) {
+        const hasAuthor = !!block.editedBy?.name;
+        const isCollab = this.isCollaborativeProgram();
+
+        if (!hasAuthor && !isCollab) {
             if (existing) existing.remove();
             return;
         }
+
         const strip = existing || document.createElement('div');
         strip.className = 'block-author-strip';
-        const author = block.editedBy;
-        const pal = this._getAuthorPalette(author.uid || author.name);
-        const verb = author.action === 'añadido' ? 'Añadido por' : 'Editado por';
-        const safeName = String(author.name).replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        strip.innerHTML = `<span class="block-author-box" style="--author-bg:${pal.bg};--author-fg:${pal.fg};--author-border:${pal.border};" title="${verb} ${safeName}"><i class="fa-solid fa-user-pen"></i> <span>${verb} <b>${safeName}</b></span></span>`;
+
+        if (hasAuthor) {
+            const author = block.editedBy;
+            const pal = this._getAuthorPalette(author.uid || author.name);
+            const verb = author.action === 'añadido' ? 'Añadido por' : 'Editado por';
+            const safeName = String(author.name).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            strip.innerHTML = `<span class="block-author-box" style="--author-bg:${pal.bg};--author-fg:${pal.fg};--author-border:${pal.border};" title="${verb} ${safeName}"><i class="fa-solid fa-user-pen"></i> <span>${verb} <b>${safeName}</b></span></span>`;
+        } else {
+            strip.innerHTML = `<span class="block-author-box" style="--author-bg:#f1f5f9;--author-fg:#64748b;--author-border:#cbd5e1;" title="Este bloque fue creado antes de activar el registro de autoría; al editarlo se guardará tu nombre."><i class="fa-regular fa-clock"></i> <span>Bloque previo (sin autor registrado)</span></span>`;
+        }
+
         if (!existing) {
             el.appendChild(strip);
         }

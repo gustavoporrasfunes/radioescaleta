@@ -3,7 +3,7 @@
 import { authService } from './services/authService.js?v=2';
 import { dbService } from './services/dbService.js?v=10';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=3';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=4';
 import { AudioBoard } from './components/AudioBoard.js?v=15';
 
 const STUDIO_CLIENT_ID = 'studio_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
