@@ -2,11 +2,12 @@
 import { timeToSeconds, secondsToTime, formatTime } from "../utils/timeUtils.js";
 
 export class GanttUI {
-    constructor(containerId, onUpdateCallback = null) {
+    constructor(containerId, onUpdateCallback = null, onStampAuthor = null) {
         this.container = document.getElementById(containerId);
         // Escala: 1 segundo = 18 píxeles (cómodo para arrastrar y visualizar)
         this.pixelsPerSecond = 18;
         this.onUpdateCallback = onUpdateCallback;
+        this.onStampAuthor = onStampAuthor;
     }
 
     calculateLanes(blocks) {
@@ -276,6 +277,7 @@ export class GanttUI {
                     const finalEndSec = finalStartSec + bData.durSec;
                     block.startTime = secondsToTime(finalStartSec);
                     block.endTime = secondsToTime(finalEndSec);
+                    if (this.onStampAuthor) this.onStampAuthor(block, 'editado');
 
                     if (this.onUpdateCallback) {
                         this.onUpdateCallback();
@@ -370,6 +372,7 @@ export class GanttUI {
                     if (fadeInCheck) block.fadeIn = fadeInCheck.checked;
                     if (fadeOutCheck) block.fadeOut = fadeOutCheck.checked;
                 }
+                if (this.onStampAuthor) this.onStampAuthor(block, 'editado');
 
                 if (this.onUpdateCallback) {
                     this.onUpdateCallback();

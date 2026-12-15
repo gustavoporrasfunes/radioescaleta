@@ -148,6 +148,11 @@ export function downloadPDF(elementId, filename = "escaleta.pdf") {
         block.style.border = `1px solid ${borderColor}`;
         block.style.borderLeft = `5px solid ${railColor}`;
         block.style.backgroundColor = tintBg;
+
+        const authorStrip = block.querySelector('.block-author-strip');
+        if (authorStrip) {
+            authorStrip.style.cssText = 'flex: 0 0 100%; order: -1; margin-bottom: 4px;';
+        }
         block.style.marginBottom = '14px';
         block.style.borderRadius = '8px';
         block.style.padding = '12px 16px';

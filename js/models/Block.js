@@ -6,6 +6,7 @@ export class Block {
         this.startTime = "00:00";
         this.endTime = "00:00";
         this.observations = observations || "";
+        this.editedBy = null; // { uid, name, action: 'añadido' | 'editado', updatedAt }
     }
 }
 

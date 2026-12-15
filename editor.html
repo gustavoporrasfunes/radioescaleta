@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editor - Radioescaleta</title>
     <link rel="stylesheet" href="./css/common.css?v=17">
-    <link rel="stylesheet" href="./css/editor.css?v=23">
+    <link rel="stylesheet" href="./css/editor.css?v=25">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -281,23 +281,36 @@
 
         <!-- Modal Compartir -->
     <div id="shareModal" class="modal">
-        <div class="modal-content" style="max-width: 450px;">
+        <div class="modal-content" style="max-width: 500px;">
             <span class="close-modal" id="closeShareModal">&times;</span>
             <h2><i class="fa-solid fa-share-nodes"></i> Compartir Programa</h2>
-            <p style="margin-top: 10px; font-size: 14px; color: #555;">Añade el correo de otro usuario (que ya haya iniciado sesión alguna vez) para colaborar.</p>
+            <p style="margin-top: 8px; font-size: 13.5px; color: #555;">Selecciona entre los alumnos invitados previamente o introduce otro correo para colaborar.</p>
             
-            <div style="margin-top: 15px; display: flex; gap: 10px;">
-                <input type="email" id="shareEmail" placeholder="Correo del usuario..." style="flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #ccc;">
-                <select id="shareRole" style="padding: 10px; border-radius: 5px; border: 1px solid #ccc; width: 130px;">
-                    <option value="editor">Editor</option>
-                    <option value="lector">Lector</option>
+            <div style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <label for="shareRole" style="font-size: 13px; font-weight: 600; color: #334155;">Permiso al invitar:</label>
+                <select id="shareRole" style="padding: 8px 10px; border-radius: 6px; border: 1px solid #cbd5e1; width: 150px; font-weight: 600;">
+                    <option value="editor">Editor (puede editar)</option>
+                    <option value="lector">Lector (solo ver)</option>
                 </select>
             </div>
-            <button id="btnConfirmShare" class="btn btn-primary" style="background-color: #9c27b0; width: 100%; margin-top: 10px;">Invitar</button>
+
+            <div id="shareInvitedSection" class="share-invited-section" style="display: none;">
+                <div class="share-invited-header">
+                    <label><i class="fa-solid fa-user-graduate" style="color:#0284c7;"></i> Alumnos invitados</label>
+                    <span id="shareCandidatesCount" style="font-size: 11px; color: #64748b;"></span>
+                </div>
+                <input type="text" id="shareCandidateSearch" placeholder="Buscar por nombre, clase o correo...">
+                <div id="shareCandidatesList" class="share-candidates-list"></div>
+            </div>
+
+            <div style="margin-top: 12px; display: flex; gap: 10px;">
+                <input type="email" id="shareEmail" placeholder="O escribe otro correo electrónico..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                <button id="btnConfirmShare" class="btn btn-primary" style="background-color: #9c27b0; white-space: nowrap;">Invitar</button>
+            </div>
             
-            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+            <hr style="margin: 18px 0; border: 0; border-top: 1px solid #eee;">
             
-            <h3 style="font-size: 16px; margin-bottom: 15px;">Usuarios con acceso</h3>
+            <h3 style="font-size: 15px; margin-bottom: 12px;">Usuarios con acceso</h3>
             <div id="collaboratorsLoading" style="text-align: center; font-size: 14px; color: #888;">Cargando...</div>
             <ul id="collaboratorsList" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px;">
                 <!-- Lista de colaboradores cargada dinámicamente -->
@@ -328,7 +341,7 @@
     <audio id="globalAudioPlayer" style="display:none;"></audio>
 
     <!-- Scripts (Módulos JS) -->
-    <script type="module" src="./js/editor.js?v=69"></script>
+    <script type="module" src="./js/editor.js?v=71"></script>
     <div id="toastMessage" style="visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 5px; padding: 16px; position: fixed; z-index: 2000; left: 50%; bottom: 30px; transform: translateX(-50%); opacity: 0; transition: opacity 0.3s, visibility 0.3s;">Guardado correctamente</div>
 </body>
 </html>

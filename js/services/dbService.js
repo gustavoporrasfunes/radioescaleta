@@ -140,7 +140,7 @@ class DbService {
     /**
      * Invitar a un alumno (un docente puede llamar esto para su mismo centro)
      */
-    async inviteAlumno(email, displayName, centro, clase) {
+    async inviteAlumno(email, displayName, centro, clase, invitedByUid = null) {
         if (!db) throw new Error("No hay conexión con la base de datos");
         const cleanEmail = email.trim().toLowerCase();
         let q = query(collection(db, "users"), where("email", "==", cleanEmail));
@@ -158,9 +158,36 @@ class DbService {
             centro,
             clase,
             uid: null,
+            invitedBy: invitedByUid || null,
             createdAt: new Date().toISOString()
         };
         await addDoc(collection(db, "users"), profile);
+    }
+
+    /**
+     * Actualizar los datos de un alumno (nombre, correo o clase) desde el Panel Docente
+     */
+    async updateAlumno(docId, { email, displayName, clase }) {
+        if (!db) throw new Error("No hay conexión con la base de datos");
+        if (!docId) throw new Error("Falta el identificador del alumno.");
+        const cleanEmail = (email || '').trim().toLowerCase();
+        if (!cleanEmail) throw new Error("El correo electrónico es obligatorio.");
+
+        const qDup = query(collection(db, "users"), where("email", "==", cleanEmail));
+        const dupSnap = await getDocs(qDup);
+        const duplicate = dupSnap.docs.find(d => d.id !== docId);
+        if (duplicate) {
+            throw new Error(`Ya existe otro usuario registrado con el correo ${cleanEmail}.`);
+        }
+
+        const updates = {
+            email: cleanEmail,
+            displayName: (displayName || '').trim() || cleanEmail,
+            clase: (clase || '').trim(),
+            nameEditedByAdmin: true
+        };
+        await updateDoc(doc(db, "users", docId), updates);
+        return updates;
     }
 
     /**
@@ -222,6 +249,45 @@ class DbService {
         );
         const snap = await getDocs(q);
         return snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+    }
+
+    /**
+     * Obtener alumnos invitados disponibles para compartir programas en un selector
+     */
+    async getShareCandidates(currentUser, currentProfile = null) {
+        if (!db) return [];
+        const merged = new Map();
+        try {
+            if (currentProfile?.centro) {
+                const byCentro = await this.getAlumnosByCentro(currentProfile.centro);
+                byCentro.forEach(a => merged.set(a.docId || a.email, a));
+            }
+            if (currentUser?.uid) {
+                const qInv = query(collection(db, "users"),
+                    where("role", "==", "alumno"),
+                    where("invitedBy", "==", currentUser.uid)
+                );
+                const snapInv = await getDocs(qInv);
+                snapInv.docs.forEach(d => merged.set(d.id, { docId: d.id, ...d.data() }));
+            }
+            if (currentProfile?.role === 'superadmin' && merged.size === 0) {
+                const all = await this.getAllUsers();
+                all.filter(u => u.role === 'alumno').forEach(a => merged.set(a.docId || a.email, a));
+            }
+        } catch (err) {
+            console.warn("Aviso cargando alumnos para compartir:", err);
+        }
+
+        const myUid = currentUser?.uid || '';
+        const myEmail = (currentUser?.email || '').trim().toLowerCase();
+        return Array.from(merged.values())
+            .filter(a => a.uid !== myUid && (a.email || '').trim().toLowerCase() !== myEmail)
+            .sort((a, b) => {
+                const cA = (a.clase || 'Sin clase').toLowerCase();
+                const cB = (b.clase || 'Sin clase').toLowerCase();
+                if (cA !== cB) return cA.localeCompare(cB, 'es');
+                return (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '', 'es');
+            });
     }
 
     /**

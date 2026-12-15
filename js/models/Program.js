@@ -99,6 +99,7 @@ export class Program {
                 block.startTime = bData.startTime || "00:00";
                 block.endTime = bData.endTime || bData.duration || "00:00";
                 block.observations = bData.observations || "";
+                block.editedBy = bData.editedBy ? { ...bData.editedBy } : null;
                 if (block.type === 'audio') {
                     block.isBackground = !!bData.isBackground;
                     block.isFullProgram = !!bData.isFullProgram;

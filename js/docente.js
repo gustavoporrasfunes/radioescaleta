@@ -1,7 +1,15 @@
 // js/docente.js
 import { authService } from './services/authService.js?v=2';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { dbService } from './services/dbService.js?v=6';
+import { dbService } from './services/dbService.js?v=10';
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     const userName = document.getElementById('userName');
@@ -10,12 +18,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnInviteAlumno = document.getElementById('btnInviteAlumno');
 
     let docenteProfile = null;
+    let currentUserUid = null;
 
     authService.onAuthStateChanged(async (user) => {
         if (!user) {
             window.location.href = 'index.html';
             return;
         }
+        currentUserUid = user.uid;
 
         // Verificar que sea docente o superadmin
         const profile = await dbService.getUserProfile(user.uid);
@@ -50,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnInviteAlumno.disabled = true;
 
         try {
-            await dbService.inviteAlumno(email, nombre, docenteProfile.centro, clase);
+            await dbService.inviteAlumno(email, nombre, docenteProfile.centro, clase, currentUserUid);
             Swal.fire({toast: true, position: 'bottom', icon: 'success', title: `Alumno invitado: ${email}`, showConfirmButton: false, timer: 3000});
             document.getElementById('alumnoEmail').value = '';
             document.getElementById('alumnoNombre').value = '';
@@ -106,11 +116,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="alumno-header">
                         <i class="fa-solid fa-user-graduate" style="color: #1565c0; font-size: 20px;"></i>
                         <div class="alumno-info">
-                            <div class="name">${alumno.displayName || alumno.email}</div>
-                            <div class="detail">${alumno.email} · <span class="badge badge-clase">${alumno.clase}</span>
+                            <div class="name">${escapeHtml(alumno.displayName || alumno.email)}</div>
+                            <div class="detail">${escapeHtml(alumno.email)} · <span class="badge badge-clase">${escapeHtml(alumno.clase || 'Sin clase')}</span>
                                 ${!hasLoggedIn ? ' <span class="badge badge-no-login" title="Aún no ha iniciado sesión">Pendiente</span>' : ''}
                             </div>
                         </div>
+                        <button type="button" class="btn-edit-alumno" title="Editar datos del alumno">
+                            <i class="fa-solid fa-pen"></i> Editar
+                        </button>
                         <i class="fa-solid fa-chevron-down toggle-icon" style="color:#888;"></i>
                     </div>
                     <div class="alumno-programs">
@@ -119,6 +132,56 @@ document.addEventListener('DOMContentLoaded', () => {
                 `;
 
                 alumnosList.appendChild(li);
+
+                const editBtn = li.querySelector('.btn-edit-alumno');
+                editBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const { value: formValues } = await Swal.fire({
+                        title: '<i class="fa-solid fa-user-pen" style="color:#0284c7;"></i> Editar datos del alumno',
+                        html: `
+                            <div style="text-align:left; display:flex; flex-direction:column; gap:10px; padding-top:6px;">
+                                <div>
+                                    <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Nombre y apellidos:</label>
+                                    <input id="editAlumnoNombre" type="text" class="swal2-input" value="${escapeHtml(alumno.displayName || '')}" placeholder="Nombre del alumno/a" style="margin:0; width:100%; box-sizing:border-box; font-size:14px;">
+                                </div>
+                                <div>
+                                    <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Correo electrónico:</label>
+                                    <input id="editAlumnoEmail" type="email" class="swal2-input" value="${escapeHtml(alumno.email || '')}" placeholder="correo@ejemplo.com" style="margin:0; width:100%; box-sizing:border-box; font-size:14px;">
+                                    ${hasLoggedIn ? '<small style="color:#b45309; font-size:11px; display:block; margin-top:4px;"><i class="fa-solid fa-circle-info"></i> Este alumno ya inició sesión anteriormente: si corriges su correo tendrá que volver a entrar con el correo nuevo.</small>' : ''}
+                                </div>
+                                <div>
+                                    <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Clase / Grupo:</label>
+                                    <input id="editAlumnoClase" type="text" class="swal2-input" value="${escapeHtml(alumno.clase || '')}" placeholder="Ej: 3º ESO B" style="margin:0; width:100%; box-sizing:border-box; font-size:14px;">
+                                </div>
+                            </div>
+                        `,
+                        focusConfirm: false,
+                        showCancelButton: true,
+                        confirmButtonText: 'Guardar cambios',
+                        cancelButtonText: 'Cancelar',
+                        confirmButtonColor: '#0284c7',
+                        preConfirm: () => {
+                            const displayName = document.getElementById('editAlumnoNombre').value.trim();
+                            const email = document.getElementById('editAlumnoEmail').value.trim();
+                            const clase = document.getElementById('editAlumnoClase').value.trim();
+                            if (!email || !clase) {
+                                Swal.showValidationMessage('El correo electrónico y la clase son obligatorios.');
+                                return false;
+                            }
+                            return { displayName, email, clase };
+                        }
+                    });
+
+                    if (formValues) {
+                        try {
+                            await dbService.updateAlumno(alumno.docId, formValues);
+                            Swal.fire({ toast: true, position: 'bottom', icon: 'success', title: 'Datos del alumno actualizados', showConfirmButton: false, timer: 2500 });
+                            loadAlumnos();
+                        } catch (err) {
+                            Swal.fire('Error', err.message || 'No se pudieron actualizar los datos.', 'error');
+                        }
+                    }
+                });
 
                 // Toggle para desplegar programas
                 const header = li.querySelector('.alumno-header');

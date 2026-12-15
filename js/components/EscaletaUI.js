@@ -25,7 +25,93 @@ export class EscaletaUI {
         this.container = document.getElementById(containerId);
         this.program = program;
         this.onUpdateCallback = onUpdateCallback;
+        this.currentAuthor = null;
         this.initSortable();
+    }
+
+    isCollaborativeProgram() {
+        const collabs = this.program?.collaborators;
+        if (collabs && Object.keys(collabs).length > 0) return true;
+        const blocks = this.program?.blocks || [];
+        const uids = new Set();
+        for (const b of blocks) {
+            if (b.editedBy?.uid) {
+                uids.add(b.editedBy.uid);
+                if (this.program?.ownerId && b.editedBy.uid !== this.program.ownerId) return true;
+            }
+        }
+        return uids.size > 1;
+    }
+
+    _getAuthorPalette(seedStr) {
+        const palettes = [
+            { bg: '#eff6ff', fg: '#1d4ed8', border: '#bfdbfe' }, // blue
+            { bg: '#ecfdf5', fg: '#047857', border: '#a7f3d0' }, // emerald
+            { bg: '#f5f3ff', fg: '#6d28d9', border: '#ddd6fe' }, // violet
+            { bg: '#fffbeb', fg: '#b45309', border: '#fde68a' }, // amber
+            { bg: '#fff1f2', fg: '#be123c', border: '#fecdd3' }, // rose
+            { bg: '#ecfeff', fg: '#0e7490', border: '#a5f3fc' }  // cyan
+        ];
+        // Asignar un índice único dentro del programa para que cada participante tenga distinto color
+        const orderedIds = [];
+        if (this.program?.ownerId) orderedIds.push(this.program.ownerId);
+        if (this.program?.collaborators) {
+            Object.keys(this.program.collaborators).sort().forEach(uid => {
+                if (!orderedIds.includes(uid)) orderedIds.push(uid);
+            });
+        }
+        (this.program?.blocks || []).forEach(b => {
+            const id = b.editedBy?.uid || b.editedBy?.name;
+            if (id && !orderedIds.includes(id)) orderedIds.push(id);
+        });
+        const idx = orderedIds.indexOf(seedStr);
+        if (idx !== -1) {
+            return palettes[idx % palettes.length];
+        }
+        const str = String(seedStr || 'u');
+        let h = 0;
+        for (let i = 0; i < str.length; i++) {
+            h = ((h << 5) - h) + str.charCodeAt(i);
+            h |= 0;
+        }
+        return palettes[Math.abs(h) % palettes.length];
+    }
+
+    stampBlockAuthor(block, action = 'editado') {
+        if (!block || !this.currentAuthor || !this.currentAuthor.name) return;
+        const prevAction = block.editedBy?.action;
+        const resolvedAction = (action === 'añadido') ? 'añadido' : (prevAction === 'añadido' && !block.editedBy?.uid ? 'añadido' : action);
+        block.editedBy = {
+            uid: this.currentAuthor.uid || null,
+            name: this.currentAuthor.name,
+            action: resolvedAction,
+            updatedAt: new Date().toISOString()
+        };
+        if (this.container && this.isCollaborativeProgram()) {
+            const el = this.container.querySelector(`.escaleta-block[data-id="${block.id}"]`);
+            if (el) {
+                this._syncAuthorStrip(el, block);
+            }
+        }
+    }
+
+    _syncAuthorStrip(el, block) {
+        if (!el || !block) return;
+        const existing = el.querySelector('.block-author-strip');
+        if (!this.isCollaborativeProgram() || !block.editedBy?.name) {
+            if (existing) existing.remove();
+            return;
+        }
+        const strip = existing || document.createElement('div');
+        strip.className = 'block-author-strip';
+        const author = block.editedBy;
+        const pal = this._getAuthorPalette(author.uid || author.name);
+        const verb = author.action === 'añadido' ? 'Añadido por' : 'Editado por';
+        const safeName = String(author.name).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        strip.innerHTML = `<span class="block-author-box" style="--author-bg:${pal.bg};--author-fg:${pal.fg};--author-border:${pal.border};" title="${verb} ${safeName}"><i class="fa-solid fa-user-pen"></i> <span>${verb} <b>${safeName}</b></span></span>`;
+        if (!existing) {
+            el.appendChild(strip);
+        }
     }
 
     initSortable() {
@@ -135,6 +221,7 @@ export class EscaletaUI {
         }
         
         if (block) {
+            this.stampBlockAuthor(block, 'añadido');
             this.program.addBlock(block);
             this.syncFullProgramDurations();
             this.render();
@@ -266,6 +353,7 @@ export class EscaletaUI {
                 }
                 this.syncFullProgramDurations();
                 updateDurationDisplay();
+                if (valid) this.stampBlockAuthor(block, 'editado');
                 this.notifyUpdate();
             };
 
@@ -307,6 +395,7 @@ export class EscaletaUI {
                 }
                 this.syncFullProgramDurations();
                 updateDurationDisplay();
+                if (valid) this.stampBlockAuthor(block, 'editado');
                 this.notifyUpdate();
             };
 
@@ -322,6 +411,7 @@ export class EscaletaUI {
 
             // === CONTENEDOR CENTRAL DEL BLOQUE ===
             const contentContainer = document.createElement('div');
+            contentContainer.className = 'block-content-col';
             contentContainer.style.flex = '1';
             contentContainer.style.display = 'flex';
             contentContainer.style.flexDirection = 'column';
@@ -352,6 +442,7 @@ export class EscaletaUI {
 
                 speakerInput.addEventListener('input', (e) => {
                     block.speaker = e.target.value;
+                    this.stampBlockAuthor(block, 'editado');
                     this.notifyUpdate();
                 });
 
@@ -443,6 +534,7 @@ export class EscaletaUI {
                 intervieweeInput.style.cssText = 'padding:4px 8px; font-size:12px; border:1px solid #cbd5e1; border-radius:6px; width:210px; font-weight:500; background:#ffffff; outline:none;';
                 intervieweeInput.addEventListener('input', (e) => {
                     block.interviewee = e.target.value;
+                    this.stampBlockAuthor(block, 'editado');
                     this.notifyUpdate();
                 });
                 respRow.appendChild(intervieweeInput);
@@ -457,6 +549,7 @@ export class EscaletaUI {
                 respNoteInput.style.cssText = 'padding:7px 10px; font-size:13px; border:1px solid #e2e8f0; border-radius:6px; font-weight:500; width:100%; box-sizing:border-box; background:#ffffff; color:#1e293b;';
                 respNoteInput.addEventListener('input', (e) => {
                     block.content = e.target.value;
+                    this.stampBlockAuthor(block, 'editado');
                     this.notifyUpdate();
                 });
                 contentContainer.appendChild(respNoteInput);
@@ -482,6 +575,7 @@ export class EscaletaUI {
                         val = val.substring(prefix.length);
                     }
                     block.title = val;
+                    this.stampBlockAuthor(block, 'editado');
                     this.notifyUpdate();
                 };
                 input.addEventListener('input', (e) => syncTitleFromInput(e.target.value));
@@ -526,6 +620,7 @@ export class EscaletaUI {
                     textColor: '#475569',
                     onChange: (e) => {
                         block.isBackground = e.target.checked;
+                        this.stampBlockAuthor(block, 'editado');
                         this.notifyUpdate();
                     }
                 });
@@ -543,6 +638,7 @@ export class EscaletaUI {
                             block.isBackground = true;
                             bgSwitch.inputEl.checked = true;
                         }
+                        this.stampBlockAuthor(block, 'editado');
                         this.syncFullProgramDurations();
                         this.render();
                         this.notifyUpdate();
@@ -559,6 +655,7 @@ export class EscaletaUI {
                     textColor: '#475569',
                     onChange: (e) => {
                         block.loop = e.target.checked;
+                        this.stampBlockAuthor(block, 'editado');
                         this.notifyUpdate();
                     }
                 });
@@ -573,6 +670,7 @@ export class EscaletaUI {
                     textColor: '#475569',
                     onChange: (e) => {
                         block.fadeIn = e.target.checked;
+                        this.stampBlockAuthor(block, 'editado');
                         this.notifyUpdate();
                     }
                 });
@@ -587,6 +685,7 @@ export class EscaletaUI {
                     textColor: '#475569',
                     onChange: (e) => {
                         block.fadeOut = e.target.checked;
+                        this.stampBlockAuthor(block, 'editado');
                         this.notifyUpdate();
                     }
                 });
@@ -616,6 +715,7 @@ export class EscaletaUI {
             obsInput.addEventListener('input', (e) => {
                 block.observations = e.target.value;
                 autoResizeObs();
+                this.stampBlockAuthor(block, 'editado');
                 this.notifyUpdate();
             });
             requestAnimationFrame(autoResizeObs);
@@ -719,6 +819,7 @@ export class EscaletaUI {
             el.appendChild(timeContainer);
             el.appendChild(contentContainer);
             el.appendChild(actions);
+            this._syncAuthorStrip(el, block);
 
             this.container.appendChild(el);
         });
@@ -1049,6 +1150,7 @@ export class EscaletaUI {
                     if (typeof updateDurationDisplay === 'function') updateDurationDisplay();
                 }
 
+                this.stampBlockAuthor(targetBlock, 'editado');
                 this.syncFullProgramDurations();
                 this.render();
                 this.notifyUpdate();

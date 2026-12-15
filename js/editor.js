@@ -2,11 +2,11 @@
 import { authService } from './services/authService.js?v=3';
 import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { dbService } from './services/dbService.js?v=9';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=2';
-import { EscaletaUI } from './components/EscaletaUI.js?v=16';
-import { GanttUI } from './components/GanttUI.js?v=10';
-import { downloadPDF } from './utils/pdfGenerator.js?v=4';
+import { dbService } from './services/dbService.js?v=10';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=3';
+import { EscaletaUI } from './components/EscaletaUI.js?v=18';
+import { GanttUI } from './components/GanttUI.js?v=11';
+import { downloadPDF } from './utils/pdfGenerator.js?v=5';
 
 const CLIENT_SESSION_ID = 'tab_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
 
@@ -17,6 +17,7 @@ let isInitialized = false;
 let urlParams = new URLSearchParams(window.location.search);
 let isReadOnly = urlParams.get('readonly') === '1';
 let currentUser = null;
+let currentUserProfile = null;
 let currentUserDisplayName = '';
 let isSavingNow = false;
 let pendingAutoSaveAfterSave = false;
@@ -302,6 +303,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let onEscaletaUpdate;
     const ganttUI = new GanttUI('ganttContainer', () => {
         if (onEscaletaUpdate) onEscaletaUpdate();
+    }, (block, action) => {
+        if (escaletaUI) escaletaUI.stampBlockAuthor(block, action);
     });
     
     let autoSaveTimer = null;
@@ -393,6 +396,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.classList.remove('gantt-active');
         btnViewList.classList.add('active');
         btnViewGantt.classList.remove('active');
+        escaletaUI.render();
     });
     
     btnViewGantt.addEventListener('click', () => {
@@ -636,9 +640,14 @@ document.addEventListener('DOMContentLoaded', () => {
         ]);
 
         if (profile) {
+            currentUserProfile = profile;
             if (profile.displayName) currentUserDisplayName = profile.displayName;
             setupUserProfile(user, profile);
         }
+        escaletaUI.currentAuthor = {
+            uid: user.uid,
+            name: currentUserDisplayName || user.displayName || user.email || 'Usuario'
+        };
 
         if (programId) {
             if (serverData) {
@@ -1124,6 +1133,121 @@ const shareModal = document.getElementById('shareModal');
 const btnShare = document.getElementById('btnShare');
 const closeShareModal = document.getElementById('closeShareModal');
 const btnConfirmShare = document.getElementById('btnConfirmShare');
+const shareCandidateSearch = document.getElementById('shareCandidateSearch');
+let cachedShareCandidates = [];
+
+function escapeShareHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function renderShareCandidatesList() {
+    const section = document.getElementById('shareInvitedSection');
+    const listEl = document.getElementById('shareCandidatesList');
+    const countEl = document.getElementById('shareCandidatesCount');
+    if (!section || !listEl) return;
+
+    if (!cachedShareCandidates || cachedShareCandidates.length === 0) {
+        section.style.display = 'none';
+        return;
+    }
+
+    section.style.display = 'block';
+    const q = (shareCandidateSearch?.value || '').trim().toLowerCase();
+    const filtered = cachedShareCandidates.filter(c => {
+        if (!q) return true;
+        return (c.displayName || '').toLowerCase().includes(q)
+            || (c.email || '').toLowerCase().includes(q)
+            || (c.clase || '').toLowerCase().includes(q);
+    });
+
+    if (countEl) {
+        countEl.textContent = `${filtered.length} de ${cachedShareCandidates.length}`;
+    }
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; color:#64748b; font-size:12px; padding:10px;">No hay alumnos que coincidan con la búsqueda.</div>';
+        return;
+    }
+
+    listEl.innerHTML = '';
+    const collabs = currentProgram.collaborators || {};
+
+    filtered.forEach(c => {
+        const alreadyAdded = !!(c.uid && collabs[c.uid]);
+        const isPending = !c.uid;
+
+        const row = document.createElement('div');
+        row.className = 'share-candidate-item' + (isPending ? ' disabled' : '');
+
+        const info = document.createElement('div');
+        info.className = 'share-candidate-info';
+        const claseTxt = c.clase ? ` · ${escapeShareHtml(c.clase)}` : '';
+        info.innerHTML = `
+            <span class="share-candidate-name">${escapeShareHtml(c.displayName || c.email)}</span>
+            <span class="share-candidate-meta">${escapeShareHtml(c.email)}${claseTxt}</span>
+        `;
+
+        const btnPick = document.createElement('button');
+        btnPick.type = 'button';
+        btnPick.className = 'btn-share-pick';
+
+        if (isPending) {
+            btnPick.disabled = true;
+            btnPick.textContent = 'Pendiente 1er acceso';
+            btnPick.title = 'El alumno aún no ha iniciado sesión por primera vez';
+        } else if (alreadyAdded) {
+            btnPick.disabled = true;
+            btnPick.innerHTML = '<i class="fa-solid fa-check"></i> Añadido';
+        } else {
+            btnPick.innerHTML = '<i class="fa-solid fa-plus"></i> Añadir';
+            btnPick.addEventListener('click', async () => {
+                const role = document.getElementById('shareRole').value;
+                btnPick.disabled = true;
+                btnPick.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+                if (!currentProgram.collaborators) currentProgram.collaborators = {};
+                currentProgram.collaborators[c.uid] = role;
+                try {
+                    await saveCurrentProgram();
+                    renderShareCandidatesList();
+                    window.renderCollaborators();
+                    if (escaletaUI) escaletaUI.render();
+                } catch (err) {
+                    delete currentProgram.collaborators[c.uid];
+                    btnPick.disabled = false;
+                    btnPick.innerHTML = '<i class="fa-solid fa-plus"></i> Añadir';
+                    Swal.fire("Error", "Error al compartir: " + err.message, "error");
+                }
+            });
+        }
+
+        row.appendChild(info);
+        row.appendChild(btnPick);
+        listEl.appendChild(row);
+    });
+}
+
+async function loadShareCandidates() {
+    const section = document.getElementById('shareInvitedSection');
+    const listEl = document.getElementById('shareCandidatesList');
+    if (!section || !listEl || !currentUser) return;
+
+    section.style.display = 'block';
+    listEl.innerHTML = '<div style="text-align:center; color:#64748b; font-size:12px; padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i> Cargando alumnos invitados...</div>';
+
+    if (!currentUserProfile && currentUser.uid) {
+        currentUserProfile = await dbService.getUserProfile(currentUser.uid).catch(() => null);
+    }
+    cachedShareCandidates = await dbService.getShareCandidates(currentUser, currentUserProfile);
+    renderShareCandidatesList();
+}
+
+if (shareCandidateSearch) {
+    shareCandidateSearch.addEventListener('input', () => renderShareCandidatesList());
+}
 
 window.renderCollaborators = async function() {
     const list = document.getElementById('collaboratorsList');
@@ -1147,7 +1271,7 @@ window.renderCollaborators = async function() {
         if (user) {
             html += `<li style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border: 1px solid #eee; border-radius: 5px;">
                 <div style="display: flex; flex-direction: column;">
-                    <span style="font-size: 14px;"><b>${user.email}</b></span>
+                    <span style="font-size: 14px;"><b>${user.displayName ? escapeShareHtml(user.displayName) + ' · ' : ''}${escapeShareHtml(user.email)}</b></span>
                     <span style="font-size: 12px; color: #666; text-transform: capitalize;">${role}</span>
                 </div>
                 <div style="display: flex; gap: 5px;">
@@ -1176,6 +1300,8 @@ window.removeCollaborator = async function(uid) {
     try {
         await saveCurrentProgram();
         window.renderCollaborators();
+        renderShareCandidatesList();
+        if (escaletaUI) escaletaUI.render();
     } catch(e) {
         Swal.fire("Error", e.message, "error");
     }
@@ -1184,6 +1310,8 @@ window.removeCollaborator = async function(uid) {
 if (btnShare) {
     btnShare.onclick = () => {
         shareModal.style.display = "block";
+        if (shareCandidateSearch) shareCandidateSearch.value = "";
+        loadShareCandidates();
         window.renderCollaborators();
     };
 }
@@ -1193,23 +1321,27 @@ if (closeShareModal) {
 
 if (btnConfirmShare) {
     btnConfirmShare.onclick = async () => {
-        const email = document.getElementById('shareEmail').value.trim();
+        const email = document.getElementById('shareEmail').value.trim().toLowerCase();
         const role = document.getElementById('shareRole').value;
         if (!email) return;
 
         btnConfirmShare.innerText = "Buscando...";
         const collaborator = await dbService.getUserByEmail(email);
         
-        if (collaborator) {
+        if (collaborator && collaborator.uid) {
             if (!currentProgram.collaborators) currentProgram.collaborators = {};
             currentProgram.collaborators[collaborator.uid] = role;
             try {
                 await saveCurrentProgram();
                 document.getElementById('shareEmail').value = "";
+                renderShareCandidatesList();
                 window.renderCollaborators();
+                if (escaletaUI) escaletaUI.render();
             } catch (e) {
                 Swal.fire("Error", "Error al compartir: " + e.message, "error");
             }
+        } else if (collaborator && !collaborator.uid) {
+            Swal.fire("Acceso pendiente", `El alumno ${email} está invitado pero aún no ha iniciado sesión en Radioescaleta por primera vez.`, "info");
         } else {
             Swal.fire("Usuario no encontrado", `No se encontró ningún usuario con el correo ${email}. Debe iniciar sesión en Radioescaleta al menos una vez.`, "warning");
         }
