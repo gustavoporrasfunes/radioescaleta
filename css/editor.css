@@ -1,3 +1,59 @@
+.title-wrapper #programTitle {
+  flex: 0 1 360px;
+  min-width: 110px;
+}
+
+.live-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.live-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.live-sync-badge.saving {
+  color: #0369a1;
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+.live-sync-badge.saving .live-sync-dot {
+  background: #0284c7;
+  animation: liveSyncPulse 0.9s infinite alternate;
+}
+
+.live-sync-badge.remote {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.live-sync-badge.remote .live-sync-dot {
+  background: #2563eb;
+}
+
+@keyframes liveSyncPulse {
+  from { opacity: 0.45; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+
 body:not(.live-mode) {
   height: 100vh;
   overflow: hidden;
@@ -17,7 +73,63 @@ body:not(.live-mode) {
 }
 
 @media (max-width: 768px) {
-  body:not(.live-mode) {
+  .title-wrapper #programTitle {
+  flex: 0 1 360px;
+  min-width: 110px;
+}
+
+.live-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.live-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.live-sync-badge.saving {
+  color: #0369a1;
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+.live-sync-badge.saving .live-sync-dot {
+  background: #0284c7;
+  animation: liveSyncPulse 0.9s infinite alternate;
+}
+
+.live-sync-badge.remote {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.live-sync-badge.remote .live-sync-dot {
+  background: #2563eb;
+}
+
+@keyframes liveSyncPulse {
+  from { opacity: 0.45; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+
+body:not(.live-mode) {
     height: auto;
     min-height: 100vh;
     overflow: auto;

@@ -2,11 +2,13 @@
 import { authService } from './services/authService.js?v=3';
 import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { dbService } from './services/dbService.js?v=8';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { EscaletaUI } from './components/EscaletaUI.js?v=15';
+import { dbService } from './services/dbService.js?v=9';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=2';
+import { EscaletaUI } from './components/EscaletaUI.js?v=16';
 import { GanttUI } from './components/GanttUI.js?v=10';
 import { downloadPDF } from './utils/pdfGenerator.js?v=4';
+
+const CLIENT_SESSION_ID = 'tab_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
 
 let currentProgram = new Program();
 let escaletaUI = null;
@@ -15,28 +17,112 @@ let isInitialized = false;
 let urlParams = new URLSearchParams(window.location.search);
 let isReadOnly = urlParams.get('readonly') === '1';
 let currentUser = null;
+let currentUserDisplayName = '';
+let isSavingNow = false;
+let pendingAutoSaveAfterSave = false;
+let dirtyFieldVersions = new Map(); // key -> counter
+let liveSyncTimer = null;
+let ensureRealtimeSubscription = null;
+
+function markFieldDirty(key) {
+    if (!key) return;
+    dirtyFieldVersions.set(key, (dirtyFieldVersions.get(key) || 0) + 1);
+}
+
+function setLiveSyncStatus(mode = 'live', customText = null) {
+    const badge = document.getElementById('liveSyncBadge');
+    if (!badge) return;
+    if (!currentProgram?.id && mode === 'live' && !customText) {
+        badge.style.display = 'none';
+        return;
+    }
+    badge.style.display = 'inline-flex';
+    badge.classList.remove('saving', 'remote');
+    if (mode === 'saving') badge.classList.add('saving');
+    else if (mode === 'remote') badge.classList.add('remote');
+    const textEl = badge.querySelector('.live-sync-text');
+    if (textEl) {
+        if (customText) {
+            textEl.textContent = customText;
+        } else if (mode === 'saving') {
+            textEl.textContent = 'Sincronizando…';
+        } else {
+            textEl.textContent = 'En vivo';
+        }
+    }
+    if (mode === 'remote') {
+        clearTimeout(liveSyncTimer);
+        liveSyncTimer = setTimeout(() => {
+            setLiveSyncStatus('live');
+        }, 3200);
+    }
+}
+
+function canonicalProgramSignature(data) {
+    if (!data) return '';
+    return JSON.stringify({
+        title: data.title || '',
+        blocks: (data.blocks || []).map(b => ({ ...b })),
+        soundboard: data.soundboard || [],
+        collaborators: data.collaborators || {}
+    });
+}
 
 async function saveCurrentProgram() {
     if (isReadOnly) return null;
+    if (isSavingNow) {
+        pendingAutoSaveAfterSave = true;
+        return currentProgram.id || null;
+    }
+
+    isSavingNow = true;
+    setLiveSyncStatus('saving');
+
     const titleVal = document.getElementById('programTitle')?.value?.trim();
     if (titleVal) {
         currentProgram.title = titleVal;
     }
+
+    const versionSnapshot = new Map(dirtyFieldVersions);
+    currentProgram.lastModifiedBy = {
+        uid: currentUser?.uid || null,
+        name: currentUserDisplayName || currentUser?.displayName || 'Colaborador',
+        clientId: CLIENT_SESSION_ID,
+        updatedAt: new Date().toISOString()
+    };
+
     const firestoreData = currentProgram.toFirestore();
-    const savedId = await dbService.saveProgram(firestoreData);
-    if (savedId) {
-        currentProgram.id = savedId;
-        hasUnsavedChanges = false;
-        try {
-            sessionStorage.setItem(`prog_${savedId}`, JSON.stringify(firestoreData));
-            localStorage.setItem(`prog_${savedId}`, JSON.stringify(firestoreData));
-        } catch (_) {}
-        if (!urlParams.has('id') || urlParams.get('id') !== savedId) {
-            urlParams.set('id', savedId);
-            window.history.replaceState({}, '', `?id=${savedId}`);
+    try {
+        const savedId = await dbService.saveProgram(firestoreData);
+        if (savedId) {
+            currentProgram.id = savedId;
+            versionSnapshot.forEach((savedVer, key) => {
+                if (dirtyFieldVersions.get(key) === savedVer) {
+                    dirtyFieldVersions.delete(key);
+                }
+            });
+            hasUnsavedChanges = dirtyFieldVersions.size > 0;
+            try {
+                sessionStorage.setItem(`prog_${savedId}`, JSON.stringify(firestoreData));
+                localStorage.setItem(`prog_${savedId}`, JSON.stringify(firestoreData));
+            } catch (_) {}
+            if (!urlParams.has('id') || urlParams.get('id') !== savedId) {
+                urlParams.set('id', savedId);
+                window.history.replaceState({}, '', `?id=${savedId}`);
+            }
+            if (typeof ensureRealtimeSubscription === 'function') {
+                ensureRealtimeSubscription(savedId);
+            }
+        }
+        setLiveSyncStatus('live');
+        return savedId;
+    } finally {
+        isSavingNow = false;
+        if (pendingAutoSaveAfterSave) {
+            pendingAutoSaveAfterSave = false;
+            saveCurrentProgram().catch(err => console.warn('Re-guardado en cola falló:', err));
         }
     }
-    return savedId;
 }
 
 // Librería estática por defecto (rutas relativas)
@@ -222,6 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const triggerAutoSave = () => {
         if (!isInitialized || isReadOnly) return;
         hasUnsavedChanges = true;
+        setLiveSyncStatus('saving');
         clearTimeout(autoSaveTimer);
         autoSaveTimer = setTimeout(async () => {
             try {
@@ -230,11 +317,26 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (e) {
                 console.warn("Auto-save falló:", e);
             }
-        }, 1500);
+        }, 450);
     };
+
+    // Rastrear qué campo está editando este usuario para fusionar cambios remotos sin mover el cursor
+    const escaletaListEl = document.getElementById('escaletaList');
+    if (escaletaListEl) {
+        escaletaListEl.addEventListener('input', (e) => {
+            const blockEl = e.target?.closest?.('.escaleta-block[data-id]');
+            const field = e.target?.dataset?.field;
+            if (blockEl && field) {
+                markFieldDirty(`${blockEl.dataset.id}:${field}`);
+            }
+        });
+    }
+
+    let isApplyingRemotePatch = false;
 
     // Callback cuando la escaleta cambia para actualizar la botonera y el gantt (si está activo)
     onEscaletaUpdate = () => {
+        if (isApplyingRemotePatch) return;
         if (isInitialized) {
             triggerAutoSave();
         }
@@ -330,13 +432,196 @@ document.addEventListener('DOMContentLoaded', () => {
     // 3. Carga no bloqueante de la librería compartida en segundo plano
     loadSharedLibrary();
 
-    // 4. Verificación de Autenticación y Sincronización en segundo plano con Firebase
+    // 3.b Suscripción en tiempo real a cambios de colaboradores (estilo Google Docs)
+    let unsubscribeProgram = null;
+    let subscribedProgramId = null;
+    let pendingRemoteData = null;
+    let deferredFlushTimer = null;
+
+    function isUiBusyForRemotePatch() {
+        if (document.querySelector('.swal2-container')) return true;
+        if (document.querySelector('#escaletaList .sortable-chosen, #escaletaList .sortable-drag')) return true;
+        const modals = ['libraryModal', 'externalLibsModal', 'shareModal'];
+        for (const id of modals) {
+            const el = document.getElementById(id);
+            if (el && el.style.display && el.style.display !== 'none') return true;
+        }
+        return false;
+    }
+
+    function captureActiveFocus() {
+        const active = document.activeElement;
+        if (!active) return null;
+        if (active.id === 'programTitle') {
+            return {
+                kind: 'title',
+                value: active.value,
+                selectionStart: active.selectionStart,
+                selectionEnd: active.selectionEnd
+            };
+        }
+        const blockEl = active.closest && active.closest('.escaleta-block[data-id]');
+        if (blockEl && active.dataset && active.dataset.field) {
+            return {
+                kind: 'block',
+                blockId: blockEl.dataset.id,
+                field: active.dataset.field,
+                value: active.value,
+                selectionStart: active.selectionStart,
+                selectionEnd: active.selectionEnd
+            };
+        }
+        return null;
+    }
+
+    function restoreActiveFocus(snap) {
+        if (!snap) return;
+        let target = null;
+        if (snap.kind === 'title') {
+            target = document.getElementById('programTitle');
+        } else if (snap.kind === 'block') {
+            target = document.querySelector(`#escaletaList .escaleta-block[data-id="${snap.blockId}"] [data-field="${snap.field}"]`);
+        }
+        if (target && typeof target.focus === 'function') {
+            target.focus({ preventScroll: true });
+            if (snap.selectionStart !== null && typeof target.setSelectionRange === 'function') {
+                try {
+                    const maxLen = target.value.length;
+                    target.setSelectionRange(
+                        Math.min(snap.selectionStart, maxLen),
+                        Math.min(snap.selectionEnd ?? snap.selectionStart, maxLen)
+                    );
+                } catch (_) {}
+            }
+        }
+    }
+
+    function applyRemoteProgramData(serverData) {
+        if (!serverData) return;
+
+        // Comprobar cambios en permisos
+        if (currentUser && serverData.ownerId !== currentUser.uid) {
+            const role = serverData.collaborators && serverData.collaborators[currentUser.uid];
+            if (role === 'lector' && !isReadOnly) {
+                window.applyReadOnlyMode("Lector");
+            }
+        }
+
+        // Cachear lo último recibido
+        if (serverData.id) {
+            try {
+                sessionStorage.setItem(`prog_${serverData.id}`, JSON.stringify(serverData));
+                localStorage.setItem(`prog_${serverData.id}`, JSON.stringify(serverData));
+            } catch (_) {}
+        }
+
+        if (canonicalProgramSignature(serverData) === canonicalProgramSignature(currentProgram.toFirestore())) {
+            return;
+        }
+
+        const focusSnap = captureActiveFocus();
+        const listEl = document.getElementById('escaletaList');
+        const listScrollTop = listEl ? listEl.scrollTop : 0;
+
+        const nextProgram = Program.fromFirestore(serverData);
+
+        // Conservar en memoria cualquier campo que este alumno esté escribiendo activamente ahora mismo
+        let preservedLocalWork = false;
+        if (focusSnap) {
+            if (focusSnap.kind === 'title' && dirtyFieldVersions.has('title')) {
+                nextProgram.title = focusSnap.value;
+                preservedLocalWork = true;
+            } else if (focusSnap.kind === 'block' && dirtyFieldVersions.has(`${focusSnap.blockId}:${focusSnap.field}`)) {
+                const targetBlock = nextProgram.blocks.find(b => b.id === focusSnap.blockId);
+                if (targetBlock) {
+                    let val = focusSnap.value;
+                    if (focusSnap.field === 'title') {
+                        val = val.replace(/^\[\d+\]\s*/, '');
+                    }
+                    targetBlock[focusSnap.field] = val;
+                    preservedLocalWork = true;
+                }
+            }
+        }
+
+        currentProgram = nextProgram;
+        escaletaUI.program = currentProgram;
+
+        const pt = document.getElementById('programTitle');
+        if (pt && pt.value !== currentProgram.title) {
+            pt.value = currentProgram.title;
+        }
+
+        isApplyingRemotePatch = true;
+        try {
+            escaletaUI.render();
+            if (listEl) listEl.scrollTop = listScrollTop;
+            restoreActiveFocus(focusSnap);
+        } finally {
+            isApplyingRemotePatch = false;
+        }
+
+        if (document.body.classList.contains('gantt-active')) {
+            ganttUI.render(currentProgram);
+        }
+        renderEditorSoundboard();
+
+        if (preservedLocalWork) {
+            triggerAutoSave();
+        }
+
+        const editorName = serverData.lastModifiedBy?.name;
+        const shortName = editorName ? editorName.split(' ')[0] : '';
+        setLiveSyncStatus('remote', shortName ? `Actualizado por ${shortName}` : 'Actualizado en vivo');
+    }
+
+    function scheduleDeferredRemoteFlush() {
+        if (deferredFlushTimer || !pendingRemoteData) return;
+        deferredFlushTimer = setInterval(() => {
+            if (!pendingRemoteData) {
+                clearInterval(deferredFlushTimer);
+                deferredFlushTimer = null;
+                return;
+            }
+            if (!isUiBusyForRemotePatch()) {
+                const latest = pendingRemoteData;
+                pendingRemoteData = null;
+                clearInterval(deferredFlushTimer);
+                deferredFlushTimer = null;
+                applyRemoteProgramData(latest);
+            }
+        }, 250);
+    }
+
+    ensureRealtimeSubscription = (pid) => {
+        if (!pid || subscribedProgramId === pid) return;
+        if (unsubscribeProgram) {
+            try { unsubscribeProgram(); } catch (_) {}
+            unsubscribeProgram = null;
+        }
+        subscribedProgramId = pid;
+        setLiveSyncStatus('live');
+        unsubscribeProgram = dbService.subscribeToProgram(pid, (serverData, meta) => {
+            if (!serverData || meta?.hasPendingWrites) return;
+            if (serverData.lastModifiedBy?.clientId === CLIENT_SESSION_ID) return;
+
+            if (isUiBusyForRemotePatch()) {
+                pendingRemoteData = serverData;
+                scheduleDeferredRemoteFlush();
+                return;
+            }
+            applyRemoteProgramData(serverData);
+        });
+    };
+
+    // 4. Verificación de Autenticación y Sincronización en tiempo real con Firebase
     authService.onAuthStateChanged(async (user) => {
         if (!user) {
             window.location.href = 'index.html';
             return;
         }
         currentUser = user;
+        currentUserDisplayName = user.displayName || '';
 
         // Cargar inmediatamente la librería compartida ya con el token de auth
         loadSharedLibrary();
@@ -351,6 +636,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ]);
 
         if (profile) {
+            if (profile.displayName) currentUserDisplayName = profile.displayName;
             setupUserProfile(user, profile);
         }
 
@@ -381,6 +667,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (!loadedFromCache) {
                 Swal.fire('Error', 'No se pudo cargar el programa solicitado.', 'error');
             }
+            ensureRealtimeSubscription(programId);
         } else {
             currentProgram.ownerId = user.uid;
         }
@@ -392,6 +679,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. Configurar Event Listeners UI
     const titleInput = document.getElementById('programTitle');
     titleInput.addEventListener('input', (e) => {
+        markFieldDirty('title');
         currentProgram.title = e.target.value;
         if (isInitialized) {
             triggerAutoSave();

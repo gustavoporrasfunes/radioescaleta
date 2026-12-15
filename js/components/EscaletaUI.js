@@ -218,6 +218,7 @@ export class EscaletaUI {
             const startInput = document.createElement('input');
             startInput.type = 'text';
             startInput.className = 'time-input';
+            startInput.dataset.field = 'startTime';
             startInput.placeholder = '00:00';
             startInput.title = 'Inicio (MM:SS)';
             startInput.value = block.startTime;
@@ -225,6 +226,7 @@ export class EscaletaUI {
             const endInput = document.createElement('input');
             endInput.type = 'text';
             endInput.className = 'time-input';
+            endInput.dataset.field = 'endTime';
             endInput.placeholder = '00:00';
             endInput.title = 'Fin (MM:SS)';
             endInput.value = block.endTime || "00:00";
@@ -340,6 +342,7 @@ export class EscaletaUI {
                 const speakerInput = document.createElement('input');
                 speakerInput.type = 'text';
                 speakerInput.className = 'speaker-input';
+                speakerInput.dataset.field = 'speaker';
                 speakerInput.placeholder = 'Alumno/a responsable (ej. Laura)...';
                 speakerInput.value = block.speaker || '';
                 speakerInput.title = 'Escribe aquí el alumno/a que leerá este bloque';
@@ -434,6 +437,7 @@ export class EscaletaUI {
                 const intervieweeInput = document.createElement('input');
                 intervieweeInput.type = 'text';
                 intervieweeInput.className = 'response-interviewee-input';
+                intervieweeInput.dataset.field = 'interviewee';
                 intervieweeInput.placeholder = 'Entrevistado/a (opcional)...';
                 intervieweeInput.value = block.interviewee || '';
                 intervieweeInput.style.cssText = 'padding:4px 8px; font-size:12px; border:1px solid #cbd5e1; border-radius:6px; width:210px; font-weight:500; background:#ffffff; outline:none;';
@@ -447,6 +451,7 @@ export class EscaletaUI {
                 const respNoteInput = document.createElement('input');
                 respNoteInput.type = 'text';
                 respNoteInput.className = 'response-content-input block-content';
+                respNoteInput.dataset.field = 'content';
                 respNoteInput.placeholder = 'Pausa para escuchar la respuesta del entrevistado/a (ej. respuesta sobre el proyecto)...';
                 respNoteInput.value = block.content || '';
                 respNoteInput.style.cssText = 'padding:7px 10px; font-size:13px; border:1px solid #e2e8f0; border-radius:6px; font-weight:500; width:100%; box-sizing:border-box; background:#ffffff; color:#1e293b;';
@@ -466,18 +471,21 @@ export class EscaletaUI {
 
                 const input = document.createElement('input');
                 input.className = 'block-content';
+                input.dataset.field = 'title';
                 input.type = 'text';
                 input.value = prefix + (block.title || 'Audio');
                 input.style.cssText = 'padding:6px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px; font-weight:600; width:100%; box-sizing:border-box;';
                 
-                input.addEventListener('change', (e) => {
-                    let val = e.target.value;
-                    if (val.startsWith(prefix)) {
+                const syncTitleFromInput = (rawVal) => {
+                    let val = rawVal;
+                    if (prefix && val.startsWith(prefix)) {
                         val = val.substring(prefix.length);
                     }
                     block.title = val;
                     this.notifyUpdate();
-                });
+                };
+                input.addEventListener('input', (e) => syncTitleFromInput(e.target.value));
+                input.addEventListener('change', (e) => syncTitleFromInput(e.target.value));
                 contentContainer.appendChild(input);
 
                 // Opciones de fondo, "Todo el programa", bucle y fades con interruptores modernos
@@ -597,6 +605,7 @@ export class EscaletaUI {
 
             const obsInput = document.createElement('textarea');
             obsInput.className = 'block-observations-input';
+            obsInput.dataset.field = 'observations';
             obsInput.rows = 1;
             obsInput.placeholder = 'Cosas a tener en cuenta para que no se olviden (opcional)...';
             obsInput.value = block.observations || '';
@@ -1023,18 +1032,19 @@ export class EscaletaUI {
                 const newObsEl = document.getElementById('swalObservations');
                 const syncDur = document.getElementById('swalSyncDuration').checked;
 
-                block.speaker = newSpeaker;
-                block.content = newContent;
-                block.lang = newLang;
-                if (newObsEl) block.observations = newObsEl.value;
+                const targetBlock = this.program.blocks.find(b => b.id === block.id) || block;
+                targetBlock.speaker = newSpeaker;
+                targetBlock.content = newContent;
+                targetBlock.lang = newLang;
+                if (newObsEl) targetBlock.observations = newObsEl.value;
                 try { localStorage.setItem(DICTATION_LANG_STORAGE_KEY, newLang); } catch (_) {}
 
                 const words = newContent.trim().split(/\s+/).filter(w => w.length > 0).length;
                 const sec = Math.max(2, Math.round((words / 130) * 60));
 
                 if (syncDur) {
-                    const newEnd = secondsToTime(timeToSeconds(block.startTime) + sec);
-                    block.endTime = newEnd;
+                    const newEnd = secondsToTime(timeToSeconds(targetBlock.startTime) + sec);
+                    targetBlock.endTime = newEnd;
                     if (endInput) endInput.value = newEnd;
                     if (typeof updateDurationDisplay === 'function') updateDurationDisplay();
                 }

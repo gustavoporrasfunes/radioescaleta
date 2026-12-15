@@ -85,7 +85,10 @@ export class AudioBoard {
             titleLabel.className = 'btn-title';
             titleLabel.innerText = block.title;
 
-            btn.addEventListener('click', () => this.toggleAudio(block, btn));
+            btn.addEventListener('click', () => {
+                btn.blur();
+                this.toggleAudio(block, btn);
+            });
             btnWrapper.appendChild(btn);
             btnWrapper.appendChild(titleLabel);
 
@@ -94,6 +97,13 @@ export class AudioBoard {
             flagsDiv.style.cssText = 'font-size:10px; color:#64748b; display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin-top:2px;';
             btnWrapper.appendChild(flagsDiv);
             this._renderFlagsInto(flagsDiv, block);
+
+            // Conservar indicador visual si este audio ya estaba sonando tras un refresco en vivo
+            const normalizedUrl = (block.audioUrl || '').replace('res.cloudinary.com', 'res-1.cloudinary.com');
+            const activePlayer = this.players[block.audioUrl] || this.players[normalizedUrl];
+            if (activePlayer && !activePlayer.paused) {
+                this.setPlayingUI(btn, activePlayer, block.id);
+            }
 
             wrapperDiv.appendChild(btnWrapper);
         });
@@ -413,7 +423,7 @@ export class AudioBoard {
         };
 
         player.play().then(() => {
-            this.setPlayingUI(btnElement, player);
+            this.setPlayingUI(btnElement, player, block.id);
             if (block.fadeIn) {
                 this._startFadeIn(player, block, 4000);
             }
@@ -438,34 +448,62 @@ export class AudioBoard {
 
     resetPlayingUI(btnElement) {
         if (!btnElement) return;
-        btnElement.style.boxShadow = '';
-        btnElement.style.transform = '';
-        btnElement.style.opacity = '';
-        const i = btnElement.querySelector('i');
-        if (i && btnElement.dataset.iconClass) i.className = 'fa-solid ' + btnElement.dataset.iconClass;
+        const targetBtn = (!btnElement.isConnected && btnElement.id)
+            ? document.getElementById(btnElement.id)
+            : btnElement;
+        if (!targetBtn) return;
+        targetBtn.style.boxShadow = '';
+        targetBtn.style.transform = '';
+        targetBtn.style.opacity = '';
+        const i = targetBtn.querySelector('i');
+        if (i && targetBtn.dataset.iconClass) i.className = 'fa-solid ' + targetBtn.dataset.iconClass;
     }
 
-    setPlayingUI(btnElement, player) {
-        if (!btnElement) return;
-        btnElement.style.boxShadow = '0 0 15px #4caf50';
-        btnElement.style.transform = 'scale(0.95)';
-        btnElement.style.opacity = '';
-        const i = btnElement.querySelector('i');
-        if (i) i.className = 'fa-solid fa-stop';
+    setPlayingUI(btnElement, player, blockId = null) {
+        if (btnElement) {
+            btnElement.style.boxShadow = '0 0 15px #4caf50';
+            btnElement.style.transform = 'scale(0.95)';
+            btnElement.style.opacity = '';
+            const i = btnElement.querySelector('i');
+            if (i) i.className = 'fa-solid fa-stop';
+        }
 
+        const resolvedBlockId = blockId || (btnElement?.id?.startsWith('btn-audio-') ? btnElement.id.slice('btn-audio-'.length) : null);
         player.onended = () => {
             this._clearFade(player);
             player._fadeFactor = 1.0;
-            this.resetPlayingUI(btnElement);
+            const liveBtn = resolvedBlockId ? document.getElementById('btn-audio-' + resolvedBlockId) : btnElement;
+            this.resetPlayingUI(liveBtn);
         };
     }
 
+    _isTextEditingTarget(target) {
+        if (document.querySelector('.swal2-container')) return true;
+        if (!target) return false;
+        if (target.isContentEditable) return true;
+        if (target.tagName === 'TEXTAREA') return true;
+        if (target.tagName === 'INPUT') {
+            const type = (target.type || 'text').toLowerCase();
+            return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(type);
+        }
+        return false;
+    }
+
     initKeyboardListeners() {
-        document.addEventListener('keydown', (e) => {
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
-            const key = e.key;
-            // Solo responder a números 1-9 para sintonías y música de fondo
-            if (!/^[1-9]$/.test(key)) return;
+        if (this._keyboardHandler) {
+            window.removeEventListener('keydown', this._keyboardHandler, true);
+        }
+        this._keyboardHandler = (e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (this._isTextEditingTarget(e.target)) return;
+
+            let key = /^[1-9]$/.test(e.key) ? e.key : '';
+            if (!key && !e.shiftKey && e.code) {
+                const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+                if (m) key = m[1];
+            }
+            if (!key) return;
+
             const block = this.audioBlocks.find(b => b.keyboardKey === key);
             if (block) {
                 e.preventDefault();
@@ -483,6 +521,8 @@ export class AudioBoard {
                 }
                 this.toggleAudio(block, btn);
             }
-        });
+        };
+        // Fase de captura en window: funciona siempre aunque el foco esté en la mesa, un botón o un desplegable
+        window.addEventListener('keydown', this._keyboardHandler, true);
     }
 }

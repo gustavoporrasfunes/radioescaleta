@@ -19,6 +19,7 @@ export class Program {
         this.soundboard = JSON.parse(JSON.stringify(DEFAULT_SOUNDBOARD));
         this.collaborators = {};
         this.createdAt = new Date().toISOString();
+        this.lastModifiedBy = null;
     }
 
     addBlock(block) {
@@ -39,7 +40,7 @@ export class Program {
     }
 
     toFirestore() {
-        return {
+        const data = {
             id: this.id,
             title: this.title,
             ownerId: this.ownerId,
@@ -48,11 +49,16 @@ export class Program {
             collaborators: this.collaborators,
             createdAt: this.createdAt
         };
+        if (this.lastModifiedBy) {
+            data.lastModifiedBy = this.lastModifiedBy;
+        }
+        return data;
     }
 
     static fromFirestore(data) {
         const p = new Program(data.title, data.ownerId);
         p.id = data.id;
+        p.lastModifiedBy = data.lastModifiedBy || null;
         const DEFAULT_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y'];
         if (data.soundboard && data.soundboard.length === 6) {
             p.soundboard = data.soundboard.map((item, idx) => {

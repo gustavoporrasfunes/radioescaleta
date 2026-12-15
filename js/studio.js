@@ -1,13 +1,56 @@
 // js/studio.js — Estudio en Directo (separado del editor)
 
 import { authService } from './services/authService.js?v=2';
-import { dbService } from './services/dbService.js?v=7';
+import { dbService } from './services/dbService.js?v=9';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js';
-import { AudioBoard } from './components/AudioBoard.js?v=14';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=2';
+import { AudioBoard } from './components/AudioBoard.js?v=15';
 
+const STUDIO_CLIENT_ID = 'studio_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+let studioUser = null;
+let studioUserDisplayName = '';
 let currentProgram = new Program();
 let audioBoard = null;
+let studioUnsubscribe = null;
+let activeReaderBlockId = null;
+
+function canonicalStudioSignature(data) {
+    if (!data) return '';
+    return JSON.stringify({
+        title: data.title || '',
+        blocks: (data.blocks || []).map(b => ({ ...b })),
+        soundboard: data.soundboard || []
+    });
+}
+
+function applyRemoteStudioData(data) {
+    if (!data) return;
+    if (canonicalStudioSignature(data) === canonicalStudioSignature(currentProgram.toFirestore())) {
+        return;
+    }
+    currentProgram = Program.fromFirestore(data);
+    document.getElementById('programTitle').innerText = currentProgram.title;
+    document.title = `🎙️ ${currentProgram.title} — Estudio`;
+    renderEscaleta();
+    if (audioBoard) {
+        audioBoard.updateBoard(currentProgram.blocks);
+    }
+    initSoundboard();
+
+    // Si el lector de texto está abierto con un bloque, actualizar su texto si cambió
+    if (activeReaderBlockId) {
+        const readerRow = document.getElementById('studio-text-reader-row');
+        const contentDiv = document.getElementById('textReaderContent');
+        const updatedBlock = currentProgram.blocks.find(b => b.id === activeReaderBlockId);
+        if (readerRow && readerRow.style.display !== 'none' && contentDiv && updatedBlock) {
+            let speakerHtml = '';
+            if (updatedBlock.speaker) {
+                speakerHtml = `<div style="margin-bottom:10px;padding:6px 14px;background:#e0f2fe;color:#0369a1;border-left:4px solid #0284c7;border-radius:4px;font-weight:700;font-size:14px;display:inline-block;"><i class="fa-solid fa-microphone-lines"></i> LOCUTOR/A: <span style="color:#0f172a;text-decoration:underline;">${updatedBlock.speaker}</span></div><br>`;
+            }
+            contentDiv.innerHTML = speakerHtml + (updatedBlock.content || '').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+        }
+    }
+}
 
 // ──────────────────────────────────────────────
 //  BOOTSTRAP
@@ -38,6 +81,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     authService.onAuthStateChanged(async (user) => {
         if (!user) { window.location.href = 'index.html'; return; }
+        studioUser = user;
+        studioUserDisplayName = user.displayName || '';
 
         dbService.saveUser(user).catch(() => {});
 
@@ -46,7 +91,10 @@ document.addEventListener('DOMContentLoaded', () => {
             dbService.getProgramById(programId).catch(() => null)
         ]);
 
-        if (profile) setupUserProfile(user, profile);
+        if (profile) {
+            if (profile.displayName) studioUserDisplayName = profile.displayName;
+            setupUserProfile(user, profile);
+        }
 
         if (!data && !loadedFromCache) {
             Swal.fire('Error', 'No se encontró el programa.', 'error')
@@ -65,7 +113,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('programTitle').innerText = currentProgram.title;
                 document.title = `🎙️ ${currentProgram.title} — Estudio`;
                 initStudio(user);
+            } else {
+                applyRemoteStudioData(data);
             }
+        }
+
+        if (!studioUnsubscribe) {
+            studioUnsubscribe = dbService.subscribeToProgram(programId, (serverData, meta) => {
+                if (!serverData || meta?.hasPendingWrites) return;
+                if (serverData.lastModifiedBy?.clientId === STUDIO_CLIENT_ID) return;
+                try {
+                    sessionStorage.setItem(`prog_${programId}`, JSON.stringify(serverData));
+                    localStorage.setItem(`prog_${programId}`, JSON.stringify(serverData));
+                } catch (_) {}
+                applyRemoteStudioData(serverData);
+            });
         }
     });
 });
@@ -117,6 +179,12 @@ window.openTextInAntena = function(block) {
     const voiceSel = document.getElementById('textReaderVoice');
     const btnPlay = document.getElementById('btnTextReaderPlay');
     const btnClose = document.getElementById('btnTextReaderClose');
+
+    activeReaderBlockId = block?.id || null;
+    if (voiceSel && !voiceSel.dataset.blurBound) {
+        voiceSel.dataset.blurBound = '1';
+        voiceSel.addEventListener('change', () => voiceSel.blur());
+    }
 
     // Show row
     readerRow.style.display = 'flex';
@@ -297,6 +365,7 @@ function renderEscaleta() {
 
                 btnOpt.addEventListener('click', (e) => {
                     e.stopPropagation();
+                    btnOpt.blur();
                     block[opt.key] = !block[opt.key];
                     btnOpt.classList.toggle('active', !!block[opt.key]);
                     btnOpt.setAttribute('aria-pressed', block[opt.key] ? 'true' : 'false');
@@ -311,6 +380,12 @@ function renderEscaleta() {
                     // Guardar el cambio en caché local y en Firestore en segundo plano
                     if (currentProgram && currentProgram.id) {
                         try {
+                            currentProgram.lastModifiedBy = {
+                                uid: studioUser?.uid || null,
+                                name: studioUserDisplayName || studioUser?.displayName || 'Estudio',
+                                clientId: STUDIO_CLIENT_ID,
+                                updatedAt: new Date().toISOString()
+                            };
                             const serialized = currentProgram.toFirestore();
                             sessionStorage.setItem(`prog_${currentProgram.id}`, JSON.stringify(serialized));
                             localStorage.setItem(`prog_${currentProgram.id}`, JSON.stringify(serialized));
@@ -474,6 +549,9 @@ function makeChannelEl(label, color, initVol, onChange, isMaster = false) {
         onChange(v);
         volLabel.innerText = e.target.value + '%';
     });
+    // Evitar que el slider capture el foco tras ajustarlo y bloquee atajos de teclado
+    fader.addEventListener('change', () => fader.blur());
+    fader.addEventListener('pointerup', () => fader.blur());
 
     // Preset buttons column (next to fader)
     const presets = document.createElement('div');
@@ -484,7 +562,10 @@ function makeChannelEl(label, color, initVol, onChange, isMaster = false) {
         b.title = title;
         b.innerText = icon;
         b.style.cssText = 'font-size:8.5px;padding:2px 3px;border-radius:4px;border:1px solid #cbd5e1;cursor:pointer;background:#ffffff;color:#475569;font-weight:700;line-height:1.1;width:22px;text-align:center;';
-        b.addEventListener('click', () => fadeTo(pct));
+        b.addEventListener('click', () => {
+            b.blur();
+            fadeTo(pct);
+        });
         return b;
     };
 
@@ -515,6 +596,71 @@ function makeChannelEl(label, color, initVol, onChange, isMaster = false) {
 //  BOTONERA DE EFECTOS (Soundboard 6 pads en directo)
 // ──────────────────────────────────────────────
 const soundboardPlayers = {};
+let activeSoundboardPads = [];
+let soundboardKeyboardAttached = false;
+
+function isStudioTextEditingTarget(target) {
+    if (document.querySelector('.swal2-container')) return true;
+    if (!target) return false;
+    if (target.isContentEditable) return true;
+    if (target.tagName === 'TEXTAREA') return true;
+    if (target.tagName === 'INPUT') {
+        const type = (target.type || 'text').toLowerCase();
+        return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(type);
+    }
+    return false;
+}
+
+function resolvePressedPadKey(e) {
+    if (e.key && e.key.length === 1) {
+        return e.key.toUpperCase();
+    }
+    if (e.code) {
+        if (/^Key([A-Z])$/.test(e.code)) return e.code.slice(3).toUpperCase();
+        if (/^(?:Digit|Numpad)([0-9])$/.test(e.code)) return e.code.replace(/^(?:Digit|Numpad)/, '');
+    }
+    return (e.key || '').toUpperCase();
+}
+
+function attachSoundboardKeyboardListener() {
+    if (soundboardKeyboardAttached) return;
+    soundboardKeyboardAttached = true;
+
+    const DEFAULT_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y'];
+    // Captura global en window: funciona siempre aunque el alumnado haya tocado la mesa, presets o el selector de voz
+    window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (isStudioTextEditingTarget(e.target)) return;
+        if (!activeSoundboardPads || activeSoundboardPads.length === 0) return;
+
+        const pressedKey = resolvePressedPadKey(e);
+        if (!pressedKey) return;
+
+        let padIndex = activeSoundboardPads.findIndex((p, idx) => {
+            const assignedKey = (p.key || DEFAULT_KEYS[idx] || 'Q').toUpperCase();
+            return assignedKey === pressedKey;
+        });
+
+        // Respaldo con e.code (ej. KeyQ aunque el diseño de teclado varíe)
+        if (padIndex === -1 && e.code && /^Key([A-Z])$/.test(e.code)) {
+            const codeChar = e.code.slice(3).toUpperCase();
+            padIndex = activeSoundboardPads.findIndex((p, idx) => {
+                const assignedKey = (p.key || DEFAULT_KEYS[idx] || 'Q').toUpperCase();
+                return assignedKey === codeChar;
+            });
+        }
+
+        if (padIndex !== -1) {
+            e.preventDefault();
+            const btn = document.getElementById(`studio-pad-${padIndex}`);
+            if (btn) {
+                btn.classList.add('pressed');
+                setTimeout(() => btn.classList.remove('pressed'), 120);
+                triggerSoundboardPad(activeSoundboardPads[padIndex], padIndex, btn);
+            }
+        }
+    }, true);
+}
 
 function initSoundboard() {
     const container = document.getElementById('studioSoundboardGrid');
@@ -525,6 +671,7 @@ function initSoundboard() {
     const pads = (currentProgram.soundboard && currentProgram.soundboard.length === 6)
         ? currentProgram.soundboard
         : DEFAULT_SOUNDBOARD;
+    activeSoundboardPads = pads;
 
     pads.forEach((pad, index) => {
         const assignedKey = (pad.key && !/^[1-6]$/.test(pad.key) && !/^F[1-6]$/i.test(pad.key))
@@ -547,32 +694,21 @@ function initSoundboard() {
             <div class="pad-label">${pad.name || 'Efecto ' + (index + 1)}</div>
         `;
 
+        const existingPlayer = soundboardPlayers[`pad_${index}`];
+        if (existingPlayer && !existingPlayer.paused) {
+            btn.classList.add('playing');
+            if (existingPlayer._isFadingOut) btn.classList.add('fading-out');
+        }
+
         btn.addEventListener('click', () => {
+            btn.blur();
             triggerSoundboardPad(pad, index, btn);
         });
 
         container.appendChild(btn);
     });
 
-    // Teclado para activar/desactivar pads en directo (Q, W, E, R, T, Y)
-    document.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
-        const pressedKey = e.key.toUpperCase();
-        const padIndex = pads.findIndex((p, idx) => {
-            const assignedKey = (p.key || DEFAULT_KEYS[idx] || 'Q').toUpperCase();
-            return assignedKey === pressedKey;
-        });
-
-        if (padIndex !== -1) {
-            e.preventDefault();
-            const btn = document.getElementById(`studio-pad-${padIndex}`);
-            if (btn) {
-                btn.classList.add('pressed');
-                setTimeout(() => btn.classList.remove('pressed'), 120);
-                triggerSoundboardPad(pads[padIndex], padIndex, btn);
-            }
-        }
-    });
+    attachSoundboardKeyboardListener();
 }
 
 function clearSoundboardFade(player) {

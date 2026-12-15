@@ -1,5 +1,5 @@
 // js/services/dbService.js
-import { collection, doc, setDoc, getDoc, getDocs, query, where, addDoc, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js";
+import { collection, doc, setDoc, getDoc, getDocs, query, where, addDoc, deleteDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js";
 import { db } from "./firebaseConfig.js";
 
 const SUPERADMIN_EMAIL = 'gustavo.porras.funes@gmail.com';
@@ -304,6 +304,46 @@ class DbService {
             console.error("Error obteniendo programa por ID: ", error);
             return null;
         }
+    }
+
+    /**
+     * Suscripción en tiempo real a los cambios de un programa (estilo Google Docs).
+     * Devuelve una función `unsubscribe` para cancelar la escucha.
+     */
+    subscribeToProgram(programId, onChange, onError) {
+        if (!programId || typeof onChange !== 'function') return () => {};
+
+        if (!db) {
+            const onStorage = (e) => {
+                if (e.key !== 'demoPrograms') return;
+                try {
+                    const programs = JSON.parse(e.newValue || '[]');
+                    const found = programs.find(p => p.id === programId) || null;
+                    onChange(found, { hasPendingWrites: false, fromCache: false, exists: !!found });
+                } catch (err) {
+                    if (onError) onError(err);
+                }
+            };
+            window.addEventListener('storage', onStorage);
+            return () => window.removeEventListener('storage', onStorage);
+        }
+
+        const docRef = doc(db, "programs", programId);
+        return onSnapshot(docRef, (docSnap) => {
+            const meta = {
+                hasPendingWrites: !!docSnap.metadata?.hasPendingWrites,
+                fromCache: !!docSnap.metadata?.fromCache,
+                exists: docSnap.exists()
+            };
+            if (docSnap.exists()) {
+                onChange({ id: docSnap.id, ...docSnap.data() }, meta);
+            } else {
+                onChange(null, meta);
+            }
+        }, (error) => {
+            console.error("Error en suscripción en tiempo real del programa:", error);
+            if (onError) onError(error);
+        });
     }
 
     async deleteProgram(programId) {

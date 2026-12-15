@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editor - Radioescaleta</title>
     <link rel="stylesheet" href="./css/common.css?v=17">
-    <link rel="stylesheet" href="./css/editor.css?v=22">
+    <link rel="stylesheet" href="./css/editor.css?v=23">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -31,6 +31,7 @@
         </div>
         <div class="title-wrapper">
             <input type="text" id="programTitle" value="Mi Programa de Radio" style="font-size: 19px; border: none; border-bottom: 2px dashed transparent; font-weight: 700; outline: none; color: #0f172a; transition: border 0.2s; background: transparent; padding: 5px 6px;" title="Haz clic para cambiar el nombre" onmouseover="this.style.borderBottom='2px dashed #cbd5e1'" onmouseout="this.style.borderBottom='2px dashed transparent'">
+            <span id="liveSyncBadge" class="live-sync-badge" style="display: none;" title="Sincronización automática en tiempo real"><span class="live-sync-dot"></span><span class="live-sync-text">En vivo</span></span>
         </div>
         <!-- User Profile Dropdown -->
             <div class="profile-dropdown" id="userProfileDropdown" >
@@ -327,7 +328,7 @@
     <audio id="globalAudioPlayer" style="display:none;"></audio>
 
     <!-- Scripts (Módulos JS) -->
-    <script type="module" src="./js/editor.js?v=68"></script>
+    <script type="module" src="./js/editor.js?v=69"></script>
     <div id="toastMessage" style="visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 5px; padding: 16px; position: fixed; z-index: 2000; left: 50%; bottom: 30px; transform: translateX(-50%); opacity: 0; transition: opacity 0.3s, visibility 0.3s;">Guardado correctamente</div>
 </body>
 </html>
