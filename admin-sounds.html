@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestión de Sonidos — Radioescaleta</title>
-    <link rel="stylesheet" href="./css/common.css?v=12">
+    <link rel="stylesheet" href="./css/common.css?v=17">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
@@ -211,7 +211,7 @@
 
     <script type="module">
 import { authService }     from './js/services/authService.js?v=2';
-import { dbService }       from './js/services/dbService.js?v=6';
+import { dbService }       from './js/services/dbService.js?v=10';
 import { setupUserProfile } from './js/utils/profileUI.js?v=12';
 import { cloudinaryService } from './js/services/cloudinaryService.js';
 
@@ -529,7 +529,17 @@ async function handleFiles(files) {
             }
             uploaded++;
         } catch(e) {
-            Swal.fire('Error', `No se pudo subir ${file.name}: ${e.message}`, 'error');
+            const msg = e?.message || String(e);
+            const isPerm = msg.toLowerCase().includes('insufficient permissions') || e?.code === 'permission-denied';
+            if (isPerm) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Sin permisos en Firebase Firestore',
+                    html: `El audio <b>${file.name}</b> se subió a Cloudinary, pero Firebase Firestore rechazó guardarlo en la colección <code>sounds</code>.<br><br>Asegúrate de tener publicadas las reglas de <code>firestore.rules</code> en <b>Firebase Console → Firestore Database → Reglas</b>.`
+                });
+            } else {
+                Swal.fire('Error', `No se pudo subir ${file.name}: ${msg}`, 'error');
+            }
         }
     }
     uploadStatus.style.display = 'none';

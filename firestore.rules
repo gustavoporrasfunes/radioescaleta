@@ -2,6 +2,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isSuperadmin() {
+      return request.auth != null && (
+        request.auth.token.email == 'gustavo.porras.funes@gmail.com'
+        || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin')
+      );
+    }
+
     // ==============================
     // COLECCIÓN: users
     // ==============================
@@ -29,11 +37,11 @@ service cloud.firestore {
       allow update: if request.auth != null
                     && (resource.data.ownerId == request.auth.uid
                         || resource.data.collaborators[request.auth.uid] == 'editor'
-                        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin');
+                        || isSuperadmin());
 
-      // BORRAR: solo el dueño
+      // BORRAR: solo el dueño o superadmin
       allow delete: if request.auth != null
-                    && resource.data.ownerId == request.auth.uid;
+                    && (resource.data.ownerId == request.auth.uid || isSuperadmin());
     }
 
     // ==============================
@@ -47,8 +55,7 @@ service cloud.firestore {
       allow create: if request.auth != null;
 
       // Solo superadmins pueden modificar o borrar sonidos
-      allow update, delete: if request.auth != null
-                            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin';
+      allow update, delete: if isSuperadmin();
     }
   }
 }
