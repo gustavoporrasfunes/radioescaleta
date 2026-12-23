@@ -231,8 +231,10 @@ function normalizeSoundCategory(rawCategory) {
 }
 
 let activeModalCategory = null;
+let lastLibraryLoadAt = 0;
 
 function loadSharedLibrary() {
+    lastLibraryLoadAt = Date.now();
     // 1. Asegurar que memoria tiene lo guardado en localStorage
     const localSounds = getStoredPreloadedSounds();
     if (localSounds.length > 0) {
@@ -253,8 +255,14 @@ function loadSharedLibrary() {
                     publicId: s.publicId || null,
                     icon: s.icon || (cat === 'sintonias_precargadas' ? 'fa-star' : 'fa-music'),
                     docId: s.docId || s.id,
+                    order: s.order,
                     createdAt: s.createdAt || null
                 });
+            });
+
+            // Ordenar cada categoría alfabéticamente para facilitar la búsqueda en desplegables
+            Object.keys(newLib).forEach(cat => {
+                newLib[cat].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es', { sensitivity: 'base' }));
             });
 
             // FUSIONAR: combinar las sintonías precargadas de Firestore con las de localStorage
@@ -1536,8 +1544,8 @@ function renderCategoryAudioList(category, reloadIfEmpty = true) {
         }
     }
 
-    // Si la lista está vacía o es preloaded, pedir datos frescos a Firestore
-    if (reloadIfEmpty && (items.length === 0 || isPreloaded)) {
+    // Pedir datos frescos a Firestore en segundo plano para mostrar audios recién subidos en otra pestaña
+    if (reloadIfEmpty) {
         if (items.length === 0) {
             list.innerHTML = `
                 <div style="text-align:center; padding:35px 20px; color:#64748b;">
@@ -1800,19 +1808,67 @@ function renderEditorSoundboard() {
     });
 }
 
+function escapeSoundAttr(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function normalizeSoundUrlForMatch(url) {
+    return String(url || '').trim().replace('res-1.cloudinary.com', 'res.cloudinary.com');
+}
+
+function buildSoundboardOptionsHtml(library, currentUrl, currentName) {
+    const lib = library || defaultLibrary;
+    const efectos = [...(lib.efectos && lib.efectos.length ? lib.efectos : (defaultLibrary.efectos || []))]
+        .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es', { sensitivity: 'base' }));
+
+    const normCurUrl = normalizeSoundUrlForMatch(currentUrl);
+    let hasMatched = false;
+
+    const renderOpt = (item, fallbackIcon) => {
+        const normItemUrl = normalizeSoundUrlForMatch(item.url);
+        const isSelected = !hasMatched && (
+            (normCurUrl && normItemUrl && normCurUrl === normItemUrl)
+            || (currentName && item.title && currentName.trim().toLowerCase() === item.title.trim().toLowerCase())
+        );
+        if (isSelected) hasMatched = true;
+        return `<option value="${escapeSoundAttr(item.url)}" data-title="${escapeSoundAttr(item.title)}" data-icon="${escapeSoundAttr(item.icon || fallbackIcon)}" ${isSelected ? 'selected' : ''}>${escapeSoundAttr(item.title)}</option>`;
+    };
+
+    let html = `<optgroup label="🔊 Efectos">${efectos.map(ef => renderOpt(ef, 'fa-bolt')).join('')}</optgroup>`;
+
+    const others = [
+        ...(lib.sintonias || []),
+        ...(lib.sintonias_precargadas || []),
+        ...(lib.musica || [])
+    ];
+    if (others.length > 0) {
+        const sortedOthers = [...others].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es', { sensitivity: 'base' }));
+        html += `<optgroup label="🎵 Otros sonidos de la librería">${sortedOthers.map(s => renderOpt(s, 'fa-music')).join('')}</optgroup>`;
+    }
+
+    return html;
+}
+
+// Refrescar la librería de sonidos al volver de otra pestaña (ej. admin-sounds.html)
+window.addEventListener('focus', () => {
+    if (Date.now() - lastLibraryLoadAt > 2500) {
+        loadSharedLibrary();
+    }
+});
+
 function openConfigureSoundboardModal(pad, index) {
     const library = sharedLibrary || defaultLibrary;
-    const allEffects = library.efectos || defaultLibrary.efectos || [];
-
-    let optionsHtml = '';
-    allEffects.forEach(ef => {
-        const isSelected = (pad.name === ef.title) || (pad.url && pad.url.includes(ef.title));
-        optionsHtml += `<option value="${ef.url}" data-title="${ef.title}" data-icon="${ef.icon || 'fa-bolt'}" ${isSelected ? 'selected' : ''}>${ef.title}</option>`;
-    });
+    const optionsHtml = buildSoundboardOptionsHtml(library, pad.url, pad.name);
 
     const currentKey = (pad.key && !/^[1-6]$/.test(pad.key) && !/^F[1-6]$/i.test(pad.key))
         ? pad.key
         : (DEFAULT_SOUNDBOARD_KEYS[index] || 'Q');
+
+    let testAudio = null;
 
     Swal.fire({
         title: `<div style="color:${pad.color || '#00acc1'};display:flex;align-items:center;gap:8px;justify-content:center;"><i class="fa-solid fa-bullhorn"></i> Configurar Botón ${index + 1}</div>`,
@@ -1832,11 +1888,11 @@ function openConfigureSoundboardModal(pad, index) {
                 <div style="display:flex;gap:10px;">
                     <div style="flex:2;">
                         <label style="font-size:12px;font-weight:600;color:#64748b;display:block;margin-bottom:4px;">Etiqueta en el botón:</label>
-                        <input type="text" id="padNameInput" value="${pad.name}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                        <input type="text" id="padNameInput" value="${escapeSoundAttr(pad.name)}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
                     </div>
                     <div style="flex:1;">
                         <label style="font-size:12px;font-weight:600;color:#64748b;display:block;margin-bottom:4px;">Tecla rápida:</label>
-                        <input type="text" id="padKeyInput" maxlength="3" value="${currentKey}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;text-align:center;font-weight:bold;text-transform:uppercase;" placeholder="${DEFAULT_SOUNDBOARD_KEYS[index] || 'Q'}">
+                        <input type="text" id="padKeyInput" maxlength="3" value="${escapeSoundAttr(currentKey)}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;text-align:center;font-weight:bold;text-transform:uppercase;" placeholder="${DEFAULT_SOUNDBOARD_KEYS[index] || 'Q'}">
                     </div>
                 </div>
             </div>
@@ -1849,13 +1905,22 @@ function openConfigureSoundboardModal(pad, index) {
             const sel = document.getElementById('padSoundSelect');
             const nameInput = document.getElementById('padNameInput');
             const btnPreview = document.getElementById('btnPreviewPad');
-            let testAudio = null;
+            let userChangedSelect = false;
 
             sel.addEventListener('change', () => {
+                userChangedSelect = true;
                 const opt = sel.options[sel.selectedIndex];
                 if (opt) {
                     nameInput.value = opt.dataset.title || opt.text;
                 }
+            });
+
+            // Sincronizar con Firestore al abrir por si se acaban de subir efectos nuevos en otra pestaña
+            loadSharedLibrary().then((freshLib) => {
+                if (!document.body.contains(sel)) return;
+                const selUrl = userChangedSelect ? sel.value : pad.url;
+                const selName = userChangedSelect ? nameInput.value : pad.name;
+                sel.innerHTML = buildSoundboardOptionsHtml(freshLib, selUrl, selName);
             });
 
             btnPreview.addEventListener('click', () => {
@@ -1876,6 +1941,12 @@ function openConfigureSoundboardModal(pad, index) {
                     testAudio = null;
                 };
             });
+        },
+        willClose: () => {
+            if (testAudio) {
+                try { testAudio.pause(); } catch (_) {}
+                testAudio = null;
+            }
         }
     }).then(res => {
         if (res.isConfirmed) {
