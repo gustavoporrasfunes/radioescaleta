@@ -3,7 +3,7 @@
 import { authService } from './services/authService.js?v=2';
 import { dbService } from './services/dbService.js?v=10';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=4';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=5';
 import { AudioBoard } from './components/AudioBoard.js?v=15';
 
 const STUDIO_CLIENT_ID = 'studio_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
@@ -13,6 +13,7 @@ let currentProgram = new Program();
 let audioBoard = null;
 let studioUnsubscribe = null;
 let activeReaderBlockId = null;
+let studioSoundsCache = [];
 
 function canonicalStudioSignature(data) {
     if (!data) return '';
@@ -29,6 +30,9 @@ function applyRemoteStudioData(data) {
         return;
     }
     currentProgram = Program.fromFirestore(data);
+    if (studioSoundsCache.length > 0) {
+        Program.applyPreferredDefaultSounds(currentProgram, studioSoundsCache);
+    }
     document.getElementById('programTitle').innerText = currentProgram.title;
     document.title = `🎙️ ${currentProgram.title} — Estudio`;
     renderEscaleta();
@@ -129,6 +133,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 applyRemoteStudioData(serverData);
             });
         }
+
+        // Asegurar que el botón W usa risas.wav de la biblioteca en lugar del efecto antiguo por defecto
+        dbService.getSoundLibrary().then(sounds => {
+            if (Array.isArray(sounds) && sounds.length > 0) {
+                studioSoundsCache = sounds;
+                if (Program.applyPreferredDefaultSounds(currentProgram, sounds)) {
+                    initSoundboard();
+                }
+            }
+        }).catch(() => {});
     });
 });
 

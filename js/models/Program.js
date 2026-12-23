@@ -55,6 +55,33 @@ export class Program {
         return data;
     }
 
+    static applyPreferredDefaultSounds(program, soundsList = []) {
+        if (!program || !Array.isArray(program.soundboard) || !Array.isArray(soundsList) || soundsList.length === 0) {
+            return false;
+        }
+        const padW = program.soundboard.find((p, idx) => idx === 1 || (p.key && p.key.toUpperCase() === 'W') || p.id === 'sb_2');
+        if (!padW) return false;
+
+        const curUrl = String(padW.url || '').trim();
+        const isStillDefaultRisas = !curUrl || curUrl === './assets/sounds/efectos/Cartoon2.mp3' || curUrl.endsWith('/Cartoon2.mp3');
+        if (!isStillDefaultRisas) return false;
+
+        const norm = s => String(s || '').trim().toLowerCase();
+        const risasMatch =
+            soundsList.find(s => /^risas(\.(wav|mp3|ogg|m4a))?$/.test(norm(s.title))) ||
+            soundsList.find(s => norm(s.url).includes('/risas') || norm(s.url).includes('risas.')) ||
+            soundsList.find(s => norm(s.title).startsWith('risas'));
+
+        if (risasMatch && risasMatch.url) {
+            const resolvedUrl = risasMatch.url.replace('res.cloudinary.com', 'res-1.cloudinary.com');
+            if (padW.url !== resolvedUrl) {
+                padW.url = resolvedUrl;
+                return true;
+            }
+        }
+        return false;
+    }
+
     static fromFirestore(data) {
         const p = new Program(data.title, data.ownerId);
         p.id = data.id;

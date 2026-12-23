@@ -3,7 +3,7 @@ import { authService } from './services/authService.js?v=3';
 import { cloudinaryService } from './services/cloudinaryService.js';
 import { setupUserProfile } from './utils/profileUI.js?v=12';
 import { dbService } from './services/dbService.js?v=10';
-import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=4';
+import { Program, DEFAULT_SOUNDBOARD } from './models/Program.js?v=5';
 import { EscaletaUI } from './components/EscaletaUI.js?v=19';
 import { GanttUI } from './components/GanttUI.js?v=11';
 import { downloadPDF } from './utils/pdfGenerator.js?v=5';
@@ -232,6 +232,7 @@ function normalizeSoundCategory(rawCategory) {
 
 let activeModalCategory = null;
 let lastLibraryLoadAt = 0;
+let latestFirestoreSounds = [];
 
 function loadSharedLibrary() {
     lastLibraryLoadAt = Date.now();
@@ -282,6 +283,12 @@ function loadSharedLibrary() {
             }
 
             sharedLibrary = newLib;
+            latestFirestoreSounds = sounds;
+
+            // Asociar por defecto risas.wav al botón W si sigue con el sonido antiguo por defecto
+            if (Program.applyPreferredDefaultSounds(currentProgram, sounds)) {
+                renderEditorSoundboard();
+            }
 
             // Si el modal de librería está actualmente visible con una categoría abierta, actualizar la lista en vivo
             const listWrapper = document.getElementById('modalAudioListWrapper');
@@ -557,6 +564,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         currentProgram = nextProgram;
+        if (latestFirestoreSounds.length > 0) {
+            Program.applyPreferredDefaultSounds(currentProgram, latestFirestoreSounds);
+        }
         escaletaUI.program = currentProgram;
 
         const pt = document.getElementById('programTitle');
@@ -679,6 +689,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Si no hay cambios locales sin guardar y los datos difieren o no se cargó de caché:
                 if (!hasUnsavedChanges) {
                     currentProgram = Program.fromFirestore(serverData);
+                    if (latestFirestoreSounds.length > 0) {
+                        Program.applyPreferredDefaultSounds(currentProgram, latestFirestoreSounds);
+                    }
                     escaletaUI.program = currentProgram;
                     const pt = document.getElementById('programTitle');
                     if (pt) pt.value = currentProgram.title;
